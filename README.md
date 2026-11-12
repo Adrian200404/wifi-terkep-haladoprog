@@ -1,5 +1,7 @@
 # Wi-Fi Térkép
 
+Készítette: Dancsák Adrián Attila (RKMQ3A)
+
 Windowsos asztali alkalmazás, amely alaprajzon méri és hőtérképen mutatja a wifi
 jelerősségét, megkeresi a gyenge zónákat, javaslatot tesz a router (vagy több
 router) helyére, és ajánl egy kevésbé zsúfolt csatornát.

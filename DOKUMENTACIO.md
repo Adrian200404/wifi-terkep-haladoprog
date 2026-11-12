@@ -1,5 +1,7 @@
 # Wi-Fi Térkép: dokumentáció
 
+Készítette: Dancsák Adrián Attila (RKMQ3A) · Haladó Programozás, félévi projekt
+
 ## 1. A feladat
 
 Otthon és iskolában is gyakori kérdés, hogy hol gyenge a wifi, és hova kellene
