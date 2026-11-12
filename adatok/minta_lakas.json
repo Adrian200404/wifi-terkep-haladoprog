@@ -1,0 +1,14 @@
+{
+  "nev": "Minta lakás",
+  "szelesseg_m": 11.0,
+  "magassag_m": 7.0,
+  "hatterkep": null,
+  "szobak": [
+    {"nev": "Nappali",     "x": 0.0, "y": 0.0, "szelesseg": 5.5, "magassag": 4.0},
+    {"nev": "Konyha",      "x": 5.5, "y": 0.0, "szelesseg": 2.5, "magassag": 4.0},
+    {"nev": "Hálószoba",   "x": 8.0, "y": 0.0, "szelesseg": 3.0, "magassag": 4.0},
+    {"nev": "Előszoba",    "x": 0.0, "y": 4.0, "szelesseg": 4.0, "magassag": 3.0},
+    {"nev": "Fürdőszoba",  "x": 4.0, "y": 4.0, "szelesseg": 3.0, "magassag": 3.0},
+    {"nev": "Gyerekszoba", "x": 7.0, "y": 4.0, "szelesseg": 4.0, "magassag": 3.0}
+  ]
+}

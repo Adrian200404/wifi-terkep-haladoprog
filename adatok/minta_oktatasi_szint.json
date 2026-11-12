@@ -1,0 +1,19 @@
+{
+  "nev": "Minta oktatási szint (nem a valós GAMF-terv)",
+  "szelesseg_m": 40.0,
+  "magassag_m": 16.0,
+  "hatterkep": null,
+  "szobak": [
+    {"nev": "301 tanterem",        "x": 0.0,  "y": 0.0, "szelesseg": 8.0,  "magassag": 7.0},
+    {"nev": "302 tanterem",        "x": 8.0,  "y": 0.0, "szelesseg": 8.0,  "magassag": 7.0},
+    {"nev": "303 labor",           "x": 16.0, "y": 0.0, "szelesseg": 10.0, "magassag": 7.0},
+    {"nev": "304 tanterem",        "x": 26.0, "y": 0.0, "szelesseg": 8.0,  "magassag": 7.0},
+    {"nev": "Mosdó",               "x": 34.0, "y": 0.0, "szelesseg": 6.0,  "magassag": 7.0},
+    {"nev": "Folyosó",             "x": 0.0,  "y": 7.0, "szelesseg": 40.0, "magassag": 2.5},
+    {"nev": "311 tanterem",        "x": 0.0,  "y": 9.5, "szelesseg": 10.0, "magassag": 6.5},
+    {"nev": "312 tanári",          "x": 10.0, "y": 9.5, "szelesseg": 6.0,  "magassag": 6.5},
+    {"nev": "Lépcsőház",           "x": 16.0, "y": 9.5, "szelesseg": 5.0,  "magassag": 6.5},
+    {"nev": "313 számítógép-labor","x": 21.0, "y": 9.5, "szelesseg": 12.0, "magassag": 6.5},
+    {"nev": "314 szerverszoba",    "x": 33.0, "y": 9.5, "szelesseg": 7.0,  "magassag": 6.5}
+  ]
+}
