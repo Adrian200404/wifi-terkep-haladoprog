@@ -96,6 +96,15 @@ A fenti kép a **Fizikai modell** módszerrel készült. Ugyanez az **IDW** mód
   Ezek a rajz apró hibái, nem valódi jelváltozások.
 - **A javasolt hely a fürdőszobában van:** a modell csak a lefedettséget nézi, azt
   nem, hova szokás routert tenni.
+- **Ha a routert máshova jelölöd, a kék folt a helyén marad.** A *Router helye* mód
+  nem áthelyezi a routert, hanem megmondja a programnak, hol van valójában. A mérések
+  ettől nem változnak: a demóban a mérések a 303-as laborban álló routertől
+  származnak, ezért az IDW ott mutat kék foltot, bárhova jelölöd a routert. A jelölés
+  csak a fizikai modellt és a routerjavaslatot befolyásolja: ha az oktatási demóban a
+  routert a 302-es terembe jelölöd, a modell hibája ±0,7 dB-ről ±11,7 dB-re ugrik, és
+  az ablak alján megjelenik a figyelmeztetés („A modell gyengén illeszkedik…”). Olyan
+  ez, mintha felmérnéd az épületet, és utána a papíron máshova rajzolnád a routert: a
+  mért értékek ugyanazok maradnak.
 
 ### Csatornák fül
 
@@ -156,7 +165,7 @@ a többi oldal magától frissül.
 | Fent | Alaprajz megnyitása… | új, üres projekt egy alaprajzfájlból (JSON) |
 | Fent | Projekt megnyitása… / mentése… | alaprajz, mérések, routerhely és hálózatok egy JSON-fájlban |
 | Alul | állapotsor | az utolsó üzenet; a hibák narancssárgán |
-| Mérés | Mérés / Router helye | mit csinál a kattintás: ott mér, vagy oda teszi a routert |
+| Mérés | Mérés / Router helye | mit csinál a kattintás: ott mér, vagy megadja, hol van valójában a router (a mérések ettől nem változnak) |
 | Mérés | Mérő: Szimulált / Valódi | szimulált: a demó modelljéből számol; valódi: a gép wifijét méri, pontonként kb. 5 másodperc |
 | Mérés | Utolsó pont törlése | az utoljára mért pont törlése |
 | Hőtérkép | Fizikai modell / IDW | hogyan becsül a mért pontok között |

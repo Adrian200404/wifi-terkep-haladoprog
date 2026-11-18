@@ -155,6 +155,15 @@ mérések között másképp becsülnek.
   a sarkok kevésbé szélsőségesek, mint a modellen.
 - **A javasolt hely a fürdőszobában van:** a modell csak a lefedettséget nézi,
   azt nem, hogy hova szokás routert tenni (lásd a korlátokat).
+- **Ha a routert máshova jelölöd, a kék folt a helyén marad.** A *Router helye* mód
+  nem áthelyezi a routert, hanem megmondja a programnak, hol van valójában. A mérések
+  ettől nem változnak: a demóban a mérések a 303-as laborban álló routertől
+  származnak, ezért az IDW ott mutat kék foltot, bárhova jelölöd a routert. A jelölés
+  csak a fizikai modellt és a routerjavaslatot befolyásolja: ha az oktatási demóban a
+  routert a 302-es terembe jelölöd, a modell hibája ±0,7 dB-ről ±11,7 dB-re ugrik, és
+  az ablak alján megjelenik a figyelmeztetés („A modell gyengén illeszkedik…”). Olyan
+  ez, mintha felmérnéd az épületet, és utána a papíron máshova rajzolnád a routert: a
+  mért értékek ugyanazok maradnak.
 
 A mérésnek is két módja van (Mérés fül, *Mérő* kapcsoló):
 
