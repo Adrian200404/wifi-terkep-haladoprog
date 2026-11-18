@@ -279,6 +279,7 @@ fejezet ugyanezt foglalja össze, a bemutatóhoz.
 
 | Függvény | Mit csinál |
 |---|---|
+| `AlaprajzHiba` | saját kivétel: hibás vagy hiányos alaprajzfájl |
 | `Szoba.benne_van(px, py)` | igaz, ha a pont a szobában van |
 | `Alaprajz.szoba_neve(x, y)` | a szoba neve, amelyben a pont van (vagy `None`) |
 | `Alaprajz.falak_szama(rx, ry, px, py)` | hány falat metsz a routert és a pontot összekötő szakasz; sok pontra egyszerre is |
@@ -306,6 +307,7 @@ fejezet ugyanezt foglalja össze, a bemutatóhoz.
 
 | Függvény / osztály | Mit csinál |
 |---|---|
+| `MeresiHiba` | saját kivétel: a mérés nem sikerült (nincs wifi, nincs kapcsolat, nem fut a parancs) |
 | `szazalekbol_dbm(szazalek)` | Windows-százalék → dBm (`% / 2 − 100`) |
 | `dbm_bol_mw(dbm)`, `mw_bol_dbm(mw)` | átváltás dBm és milliwatt között |
 | `minosites(dbm)` | szöveges minősítés: kiváló, jó, megfelelő, gyenge, nagyon gyenge |
@@ -361,12 +363,13 @@ fejezet ugyanezt foglalja össze, a bemutatóhoz.
 
 | Függvények | Mit csinálnak |
 |---|---|
-| `__init__`, `felso_sav`, `uj_vaszon`, `meres_ful`, `terkep_ful`, `csatorna_ful`, `riport_ful` | az ablak és a négy fül felépítése |
+| `App` (a főablak osztálya): `__init__`, `felso_sav`, `uj_vaszon`, `meres_ful`, `terkep_ful`, `csatorna_ful`, `riport_ful` | az ablak és a négy fül felépítése |
+| `uzenet` | üzenet az ablak alján (a hiba narancssárgán) |
 | `projekt_valtozott`, `frissites` | mindent újraszámol (`elemzes`), és minden fület újrarajzol |
 | `meres_rajz`, `terkep_rajz`, `csatorna_rajz`, `riport_frissites` | a fülek rajzai és szövegei |
 | `kattintas`, `eger_mozgas`, `kuszob_valtozott`, `routerjavaslat`, `utolso_torlese` | a felhasználó műveletei |
 | `aktualis_mero`, `meres_inditasa`, `halozatok_keresese`, `sor_figyelese` | mérés és keresés háttérszálon, az eredmény átvétele a sorból |
-| `projekt_beallitasa`, `demo_betoltese`, `alaprajz_megnyitasa`, `projekt_megnyitasa`, `mentes`, `*_mentese` | projektek és fájlok |
+| `projekt_beallitasa`, `demo_betoltese`, `alaprajz_megnyitasa`, `projekt_megnyitasa`, `mentes`, `projekt_mentese`, `txt_mentese`, `png_mentese`, `csv_mentese` | projektek és fájlok |
 | `gui_rajz`: `norma`, `uj_rajz`, `alaprajz_rajzolasa`, `ajto_rajzolasa`, `pontok_rajzolasa`, `router_rajzolasa`, `szinskala_rajzolasa` | a matplotlib-rajzok közös részei (alaprajz ajtókkal, ablakokkal, területtel) és a színskála |
 
 ## 8. A `modell.py` sorról sorra
