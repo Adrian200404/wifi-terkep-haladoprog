@@ -7,7 +7,8 @@ jelerősségét, megmondja, mely szobákban gyenge a jel, javaslatot tesz a rout
 helyére, és ajánl egy kevésbé zsúfolt csatornát.
 
 Haladó Programozás félévi projekt. A részletes leírás a
-[DOKUMENTACIO.md](DOKUMENTACIO.md) fájlban, az MI-eszközök használata az
+[DOKUMENTACIO.md](DOKUMENTACIO.md), a kezelési útmutató a
+[HASZNALATI_UTMUTATO.md](HASZNALATI_UTMUTATO.md) fájlban, az MI-eszközök használata az
 [AI_USAGE.md](AI_USAGE.md) fájlban van.
 
 ## Telepítés
@@ -69,4 +70,7 @@ adatok/                 minta alaprajzok
 tesztek/                unittest tesztek és rögzített netsh kimenetek
 dokumentacio/           a teljes dokumentáció, állapotjelentés, használati útmutató (Word, PDF)
 eredmenyek/             a fontosabb ábrák: alaprajz, hőtérképek (modell, IDW, iskolai szint), csatornák
+DOKUMENTACIO.md         részletes leírás: módszerek, algoritmusok, eredmények
+HASZNALATI_UTMUTATO.md  kezelési útmutató, a képek magyarázata, bemutató-forgatókönyv
+AI_USAGE.md             az MI-eszközök használatának leírása
 ```
