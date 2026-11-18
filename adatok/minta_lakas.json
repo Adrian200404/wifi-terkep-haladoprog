@@ -2,7 +2,6 @@
   "nev": "Minta lakás",
   "szelesseg_m": 11.0,
   "magassag_m": 7.0,
-  "hatterkep": null,
   "szobak": [
     {"nev": "Nappali",     "x": 0.0, "y": 0.0, "szelesseg": 5.5, "magassag": 4.0},
     {"nev": "Konyha",      "x": 5.5, "y": 0.0, "szelesseg": 2.5, "magassag": 4.0},
@@ -10,5 +9,23 @@
     {"nev": "Előszoba",    "x": 0.0, "y": 4.0, "szelesseg": 4.0, "magassag": 3.0},
     {"nev": "Fürdőszoba",  "x": 4.0, "y": 4.0, "szelesseg": 3.0, "magassag": 3.0},
     {"nev": "Gyerekszoba", "x": 7.0, "y": 4.0, "szelesseg": 4.0, "magassag": 3.0}
+  ],
+  "ajtok": [
+    {"x": 1.5, "y": 7.0, "szelesseg": 1.0, "fal": "vizszintes"},
+    {"x": 2.5, "y": 4.0, "szelesseg": 0.9, "fal": "vizszintes"},
+    {"x": 4.0, "y": 5.5, "szelesseg": 0.8, "fal": "fuggoleges"},
+    {"x": 5.5, "y": 3.0, "szelesseg": 0.9, "fal": "fuggoleges"},
+    {"x": 8.0, "y": 3.0, "szelesseg": 0.9, "fal": "fuggoleges"},
+    {"x": 7.5, "y": 4.0, "szelesseg": 0.8, "fal": "vizszintes", "nyilik": "fel"}
+  ],
+  "ablakok": [
+    {"x": 2.75, "y": 0.0, "szelesseg": 1.8, "fal": "vizszintes"},
+    {"x": 0.0,  "y": 2.0, "szelesseg": 1.4, "fal": "fuggoleges"},
+    {"x": 6.75, "y": 0.0, "szelesseg": 1.2, "fal": "vizszintes"},
+    {"x": 9.5,  "y": 0.0, "szelesseg": 1.4, "fal": "vizszintes"},
+    {"x": 11.0, "y": 2.0, "szelesseg": 1.2, "fal": "fuggoleges"},
+    {"x": 11.0, "y": 5.5, "szelesseg": 1.2, "fal": "fuggoleges"},
+    {"x": 9.0,  "y": 7.0, "szelesseg": 1.4, "fal": "vizszintes"},
+    {"x": 5.5,  "y": 7.0, "szelesseg": 0.6, "fal": "vizszintes"}
   ]
 }

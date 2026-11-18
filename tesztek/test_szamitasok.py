@@ -8,7 +8,7 @@ import numpy as np
 
 from wifiterkep import csatorna, modell, terkep
 from wifiterkep.adatok import Halozat, MeresiPont
-from wifiterkep.alaprajz import Alaprajz, Szoba
+from wifiterkep.alaprajz import Alaprajz, Nyilas, Szoba, kivonas, osszevonas
 
 # Két 5 × 4 m-es szoba egymás mellett, köztük egy fal az x = 5 vonalon.
 KET_SZOBA = Alaprajz("teszt", 10.0, 4.0, [Szoba("A", 0, 0, 5, 4), Szoba("B", 5, 0, 5, 4)])
@@ -24,6 +24,16 @@ class AlaprajzTeszt(unittest.TestCase):
         folyoso = Alaprajz("f", 10, 6, [Szoba("1", 0, 0, 5, 3), Szoba("2", 5, 0, 5, 3),
                                         Szoba("Folyosó", 0, 3, 10, 3)])
         self.assertEqual(int(folyoso.falak_szama(2, 1, 2, 5)), 1)
+
+    def test_ajtonyilasban_nincs_fal(self):
+        ajto = Nyilas(5.0, 2.0, 1.0, "fuggoleges")        # ajtó a közös falon, y = 1,5 … 2,5
+        ajtos = Alaprajz("ajtos", 10.0, 4.0, KET_SZOBA.szobak, [ajto])
+        self.assertEqual(int(ajtos.falak_szama(1, 2, 9, 2)), 0)    # az ajtón át
+        self.assertEqual(int(ajtos.falak_szama(1, 3.5, 9, 3.5)), 1)  # a falon át
+
+    def test_kivonas(self):
+        self.assertEqual(osszevonas([(0, 5), (3, 8), (10, 12)]), [(0, 8), (10, 12)])
+        self.assertEqual(kivonas([(0, 10)], [(4, 5)]), [(0, 4), (5, 10)])
 
     def test_szoba_neve(self):
         self.assertEqual(KET_SZOBA.szoba_neve(7, 2), "B")

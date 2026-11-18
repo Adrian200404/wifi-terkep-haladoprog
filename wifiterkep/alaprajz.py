@@ -33,18 +33,37 @@ class Szoba:
 
 
 @dataclass
+class Nyilas:
+    """Ajtó vagy ablak egy falon: a közepe, a szélessége és a fal iránya."""
+    x: float
+    y: float
+    szelesseg: float
+    fal: str            # "vizszintes" vagy "fuggoleges"
+    nyilik: str = ""    # ajtónál: "fel", "le", "balra" vagy "jobbra"; üresen a program választ
+
+    def vegpontok(self):
+        """A nyílás két végpontja a falon."""
+        fel = self.szelesseg / 2
+        if self.fal == "vizszintes":
+            return (self.x - fel, self.y), (self.x + fel, self.y)
+        return (self.x, self.y - fel), (self.x, self.y + fel)
+
+
+@dataclass
 class Alaprajz:
-    """Az épület alaprajza: méretek, szobák és a belőlük számolt falak."""
+    """Az épület alaprajza: méretek, szobák, ajtók, ablakok és a belőlük számolt falak."""
     nev: str
     szelesseg_m: float
     magassag_m: float
     szobak: list
+    ajtok: list = field(default_factory=list)
+    ablakok: list = field(default_factory=list)
     falak: list = field(default_factory=list)
 
     def __post_init__(self):
         """A dataclass ezt a létrehozás után hívja meg: kiszámolja a falakat."""
-        # A falakat egyszer, létrehozáskor számoljuk ki a szobákból.
-        self.falak = falak_szobakbol(self.szobak)
+        # A falakat egyszer, létrehozáskor számoljuk ki a szobákból; az ajtónyílásokban nincs fal.
+        self.falak = falak_szobakbol(self.szobak, self.ajtok)
 
     def szoba_neve(self, x, y):
         """A szoba neve, amelyben a pont van; None, ha egyikben sincs."""
@@ -68,9 +87,11 @@ class Alaprajz:
         return darab
 
     def falhoz_kozel(self, x, y):
-        """Igaz, ha a pont MIN_FALTAVOLSAG-nál közelebb van valamelyik falhoz."""
-        for fal in self.falak:
-            if pont_szakasz_tavolsag((x, y), fal[0], fal[1]) < MIN_FALTAVOLSAG:
+        """Igaz, ha a pont MIN_FALTAVOLSAG-nál közelebb van egy falhoz vagy egy ajtóhoz
+        (routert se a falba, se az ajtónyílásba nem teszünk)."""
+        szakaszok = self.falak + [ajto.vegpontok() for ajto in self.ajtok]
+        for a, b in szakaszok:
+            if pont_szakasz_tavolsag((x, y), a, b) < MIN_FALTAVOLSAG:
                 return True
         return False
 
@@ -81,6 +102,8 @@ class Alaprajz:
             "szelesseg_m": self.szelesseg_m,
             "magassag_m": self.magassag_m,
             "szobak": [vars(s) for s in self.szobak],
+            "ajtok": [vars(a) for a in self.ajtok],
+            "ablakok": [vars(a) for a in self.ablakok],
         }
 
 
@@ -114,11 +137,12 @@ def pont_szakasz_tavolsag(p, a, b):
     return math.hypot(p[0] - (a[0] + t * ab_x), p[1] - (a[1] + t * ab_y))
 
 
-def falak_szobakbol(szobak):
+def falak_szobakbol(szobak, ajtok=()):
     """A falak listája ((x1, y1), (x2, y2)) alakban, a szobák széleiből.
 
     Két szomszédos szoba közös fala kétszer szerepelne (mindkét szobánál),
     ezért az egy vonalra eső, átfedő éleket egy fallá vonjuk össze.
+    Az ajtónyílásokat kivágjuk a falakból: ott a jel fal nélkül megy át.
     """
     vizszintes = {}   # y -> az ezen a magasságon lévő élek [(x_kezdet, x_veg), ...]
     fuggoleges = {}   # x -> az ezen az oszlopon lévő élek [(y_kezdet, y_veg), ...]
@@ -130,12 +154,37 @@ def falak_szobakbol(szobak):
 
     falak = []
     for y, elek in vizszintes.items():
-        for kezdet, veg in osszevonas(elek):
+        # Az ezen a vízszintes vonalon lévő ajtónyílások [(x_kezdet, x_veg), ...]
+        nyilasok = [(a.x - a.szelesseg / 2, a.x + a.szelesseg / 2) for a in ajtok
+                    if a.fal == "vizszintes" and abs(a.y - y) < 1e-6]
+        for kezdet, veg in kivonas(osszevonas(elek), nyilasok):
             falak.append(((kezdet, y), (veg, y)))
     for x, elek in fuggoleges.items():
-        for kezdet, veg in osszevonas(elek):
+        nyilasok = [(a.y - a.szelesseg / 2, a.y + a.szelesseg / 2) for a in ajtok
+                    if a.fal == "fuggoleges" and abs(a.x - x) < 1e-6]
+        for kezdet, veg in kivonas(osszevonas(elek), nyilasok):
             falak.append(((x, kezdet), (x, veg)))
     return falak
+
+
+def kivonas(szakaszok, lyukak):
+    """A lyukak (ajtónyílások) kivágása a szakaszokból.
+
+    Példa: [(0, 10)] − [(4, 5)] → [(0, 4), (5, 10)]
+    """
+    eredmeny = list(szakaszok)
+    for lyuk_eleje, lyuk_vege in lyukak:
+        maradek = []
+        for kezdet, veg in eredmeny:
+            if lyuk_vege <= kezdet or lyuk_eleje >= veg:
+                maradek.append((kezdet, veg))         # a lyuk nem esik bele
+                continue
+            if kezdet < lyuk_eleje:
+                maradek.append((kezdet, lyuk_eleje))  # a lyuk előtti rész
+            if lyuk_vege < veg:
+                maradek.append((lyuk_vege, veg))      # a lyuk utáni rész
+        eredmeny = maradek
+    return eredmeny
 
 
 def osszevonas(szakaszok):
@@ -158,7 +207,11 @@ def alaprajz_szotarbol(adat):
     try:
         szobak = [Szoba(s["nev"], float(s["x"]), float(s["y"]),
                         float(s["szelesseg"]), float(s["magassag"])) for s in adat["szobak"]]
-        alaprajz = Alaprajz(adat["nev"], float(adat["szelesseg_m"]), float(adat["magassag_m"]), szobak)
+        # Az ajtók és az ablakok nem kötelezőek.
+        ajtok = [nyilas_szotarbol(a) for a in adat.get("ajtok", [])]
+        ablakok = [nyilas_szotarbol(a) for a in adat.get("ablakok", [])]
+        alaprajz = Alaprajz(adat["nev"], float(adat["szelesseg_m"]), float(adat["magassag_m"]),
+                            szobak, ajtok, ablakok)
     except (KeyError, TypeError, ValueError) as hiba:
         raise AlaprajzHiba(f"Hiányzó vagy hibás adat az alaprajzban: {hiba}")
     # Minden szoba legyen pozitív méretű, és férjen bele az alaprajzba.
@@ -168,6 +221,14 @@ def alaprajz_szotarbol(adat):
         if s.x < 0 or s.y < 0 or s.x + s.szelesseg > alaprajz.szelesseg_m or s.y + s.magassag > alaprajz.magassag_m:
             raise AlaprajzHiba(f"A(z) {s.nev} szoba kilóg az alaprajzból.")
     return alaprajz
+
+
+def nyilas_szotarbol(adat):
+    """Egy ajtó vagy ablak a JSON-ból, pl. {"x": 2, "y": 4, "szelesseg": 0.9, "fal": "vizszintes"}."""
+    if adat["fal"] not in ("vizszintes", "fuggoleges"):
+        raise AlaprajzHiba(f"Ismeretlen falirány: {adat['fal']} (vizszintes vagy fuggoleges lehet).")
+    return Nyilas(float(adat["x"]), float(adat["y"]), float(adat["szelesseg"]), adat["fal"],
+                  adat.get("nyilik", ""))
 
 
 def alaprajz_betoltese(fajlnev):
