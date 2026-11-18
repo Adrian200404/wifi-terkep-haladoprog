@@ -74,5 +74,6 @@ dokumentacio/           a teljes dokumentáció, állapotjelentés, használati 
 eredmenyek/             a fontosabb ábrák: alaprajz, hőtérképek (modell, IDW, iskolai szint), csatornák
 DOKUMENTACIO.md         részletes leírás: módszerek, algoritmusok, eredmények
 HASZNALATI_UTMUTATO.md  kezelési útmutató, a képek magyarázata, bemutató-forgatókönyv
+PROJEKT_ALLAPOTA.md     rövid állapotjelentés (mi kész, mi van hátra)
 AI_USAGE.md             az MI-eszközök használatának leírása
 ```
