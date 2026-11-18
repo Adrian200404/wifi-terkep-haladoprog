@@ -5,7 +5,7 @@ Készítette: Dancsák Adrián Attila (RKMQ3A) · Haladó Programozás, félévi
 ## Összefoglaló
 
 A program elkészült és működik: a logika, a grafikus felület és a dokumentáció kész,
-22 automatikus teszt fut hiba nélkül. A kódot a bemutathatóság miatt egyszerűsítettük:
+24 automatikus teszt fut hiba nélkül. A kódot a bemutathatóság miatt egyszerűsítettük:
 kb. 1500 sor, minden függvény elején rövid leírással. Hátra a valódi épületben végzett
 mérés és a bemutató begyakorlása van.
 
@@ -23,9 +23,9 @@ logika felület nélkül is tesztelhető.
 | Hőtérkép | IDW és fizikai modell, lefedettség, gyenge szobák | kész |
 | Terjedési modell | betanítás a mérésekre, routerhely becslése, routerjavaslat | kész |
 | Csatornaelemzés | zavar csatornánként 2,4 és 5 GHz-en, ajánlott csatorna | kész |
-| Grafikus felület | customtkinter, egy ablak négy füllel, tervrajzszerű alaprajz ajtókkal és ablakokkal, beágyazott matplotlib, mérés háttérszálon, saját logó | kész |
+| Grafikus felület | customtkinter, egy ablak négy füllel, tervrajzszerű alaprajz ajtókkal és ablakokkal, beágyazott matplotlib, mérés háttérszálon, saját logó, próba-router („mi lenne, ha ide tenném?”) | kész |
 | Mentés, export | projekt JSON-ba, mérések CSV-be, riport TXT-be, hőtérkép PNG-be | kész |
-| Tesztek | 22 unittest, a mérési tesztek valódi, rögzített `netsh` kimeneten | mind hiba nélkül fut |
+| Tesztek | 24 unittest, a mérési tesztek valódi, rögzített `netsh` kimeneten | mind hiba nélkül fut |
 | Dokumentáció | `README.md`, `DOKUMENTACIO.md` függvénylistával, `HASZNALATI_UTMUTATO.md`, `AI_USAGE.md`, PDF-ek, GitHub-repó | kész |
 
 Két bemutató alaprajz is készült (egy 11 × 7 m-es lakás és egy 40 × 16 m-es oktatási
@@ -51,7 +51,7 @@ nem tudnak a felületről.
 | `main.py`, `Inditas.bat` | elindítja a programot | – |
 | `gui.py` | az ablak négy füllel, a mérés háttérszálon, mentés | `App`, `frissites()`, `meres_inditasa()` |
 | `gui_rajz.py` | színek, az alaprajz rajza ajtókkal és ablakokkal | `alaprajz_rajzolasa()`, `ajto_rajzolasa()` |
-| `elemzes.py` | minden számítás egy hívásban, szöveges riport | `elemzes()`, `riport()` |
+| `elemzes.py` | minden számítás egy hívásban, szöveges riport | `elemzes()`, `proba_router()`, `riport()` |
 | `demo.py` | két bemutató projekt szimulált mérésekkel | `demo_projekt()` |
 | `terkep.py` | hőtérkép (IDW vagy modell), lefedettség, gyenge szobák | `idw()`, `lefedettseg()` |
 | `modell.py` | terjedési modell, routerhely becslése, routerjavaslat | `illesztes()`, `router_becslese()`, `routerjavaslat()` |
@@ -90,6 +90,9 @@ jel(d, k) = A − 10 · n · log₁₀(d) − L · k
   betanítja a modellt, a legkisebb hibájú nyer.
 - **Routerjavaslat:** minden jelölt helyet kipróbál a betanított modellel; az nyer, ahol
   a legnagyobb terület éri el a küszöböt (alapból −67 dBm).
+- **Próba-router:** ugyanez a modell egy kézzel lerakott routerhellyel: megmutatja, mi
+  lenne, ha oda tennénk. A demóban újramérve ellenőrizhető: a konyhára 86%-ot jósol, a
+  mérés 87%.
 - **Hőtérkép:** IDW (inverz távolsággal súlyozás) vagy a modell; ebből jön a
   lefedettség és a gyenge szobák listája.
 - **Csatornaelemzés:** a környező hálózatok zavarát mW-ban összegzi, a csatornák

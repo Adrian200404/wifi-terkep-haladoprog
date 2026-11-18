@@ -35,9 +35,10 @@ minden kipróbálható.
 ## Használat röviden
 
 1. **Mérés** fül: kattints az alaprajzra, és a program ott mér (5 minta). A
-   *Szimulált* mérő a demóhoz kell, a *Valódi* a gép wifijét méri. A *Router helye*
+   *Szimulált* mérő a demóhoz kell, a *Valódi* a gép wifijét méri. A *Router valódi helye*
    módban a router helyét lehet megadni.
-2. **Hőtérkép** fül: fizikai modell vagy IDW, állítható küszöb, *Routerjavaslat*.
+2. **Hőtérkép** fül: fizikai modell vagy IDW, állítható küszöb, *Routerjavaslat*,
+   *Próba-router* („mi lenne, ha ide tenném?”).
 3. **Csatornák** fül: csatornánkénti zavar és az ajánlott csatorna.
 4. **Riport** fül: szöveges összefoglaló, mentés TXT, PNG és CSV formátumba.
 
@@ -51,7 +52,7 @@ kötelező; az ajtónyílásokban a program nem számol falat.
 python -m unittest discover -s tesztek
 ```
 
-22 teszt. A mérési tesztek a gépen rögzített, valódi `netsh` kimeneten futnak,
+24 teszt. A mérési tesztek a gépen rögzített, valódi `netsh` kimeneten futnak,
 ezért wifi nélkül is lefutnak.
 
 ## Mappaszerkezet

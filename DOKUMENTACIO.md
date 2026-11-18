@@ -93,6 +93,15 @@ a jelet az épület fél méteres rácspontjain, és az a hely nyer, ahol a legt
 éri el a küszöböt. A jelöltek legalább 0,3 m-re vannak a falaktól és az ajtóktól (egy pontosan
 falon álló router „nem menne át” azon a falon, és ez torzítaná az eredményt).
 
+**Próba-router („mi lenne, ha ide tenném?”).** A betanított A, n, L értékekkel a
+felhasználó által lerakott bármely routerhelyre kiszámolható a várható hőtérkép és
+lefedettség (`elemzes.proba_router()`). A lakás demóban a konyhába tett próba-router
+86%-os lefedettséget jósol. A demóban a szimulált router is átkerül oda
+(`demo.router_athelyezese()`), és a pontok újramérhetők (`demo.demo_ujramerese()`):
+újramérve 87% jön ki, vagyis a modell jól jósolt. Valódi mérésnél ez csak becslés.
+
+![A próba-router a konyhában (lakás demó)](eredmenyek/proba_router.png)
+
 ### 3.3 Hőtérkép (`terkep.py`)
 
 **IDW:** `becslés = Σ (súly · mért érték) / Σ súly`, ahol `súly = 1 / távolság²`.
@@ -155,7 +164,7 @@ mérések között másképp becsülnek.
   a sarkok kevésbé szélsőségesek, mint a modellen.
 - **A javasolt hely a fürdőszobában van:** a modell csak a lefedettséget nézi,
   azt nem, hogy hova szokás routert tenni (lásd a korlátokat).
-- **Ha a routert máshova jelölöd, a kék folt a helyén marad.** A *Router helye* mód
+- **Ha a routert máshova jelölöd, a kék folt a helyén marad.** A *Router valódi helye* mód
   nem áthelyezi a routert, hanem megmondja a programnak, hol van valójában. A mérések
   ettől nem változnak: a demóban a mérések a 303-as laborban álló routertől
   származnak, ezért az IDW ott mutat kék foltot, bárhova jelölöd a routert. A jelölés
@@ -163,7 +172,7 @@ mérések között másképp becsülnek.
   routert a 302-es terembe jelölöd, a modell hibája ±0,7 dB-ről ±11,7 dB-re ugrik, és
   az ablak alján megjelenik a figyelmeztetés („A modell gyengén illeszkedik…”). Olyan
   ez, mintha felmérnéd az épületet, és utána a papíron máshova rajzolnád a routert: a
-  mért értékek ugyanazok maradnak.
+  mért értékek ugyanazok maradnak. Ha azt akarod látni, mi lenne, ha máshova tennéd a routert, a *Próba-router* gombot használd.
 
 A mérésnek is két módja van (Mérés fül, *Mérő* kapcsoló):
 
@@ -218,7 +227,7 @@ Az alaprajz tervrajzszerű (a lakás demó a Mérés fülön):
 
 ## 4. Tesztelés és eredmények
 
-22 unittest (`tesztek` mappa): netsh-feldolgozás valódi, rögzített kimeneten,
+24 unittest (`tesztek` mappa): netsh-feldolgozás valódi, rögzített kimeneten,
 falszámlálás (ajtónyílással is), modellbetanítás, routerhely-becslés, routerjavaslat, IDW,
 csatornaelemzés, mentés. A felületet rejtett ablakkal végigpróbáltam, a valódi
 mérés ezen a gépen kb. 5 s alatt lefut.
@@ -255,9 +264,10 @@ routerhely hibája az 1 méteres keresőrács miatt van.
 3. Valódi mérés a *Valódi* mérővel, a terem wifijén.
 4. Hőtérkép: *Fizikai modell* és *IDW* váltása, a küszöb csúszkája.
 5. *Routerjavaslat*: a lakásban 62% → 91%.
-6. Csatornák: a saját hálózat a zsúfolt 6-oson van, a program a 11-est ajánlja.
-7. Riport és mentés.
-8. Kód: `modell.py` (`illesztes`, `routerjavaslat`), utána a tesztek futtatása.
+6. *Próba-router* a konyhába: a modell 86%-ot jósol; *Demó újramérése* után 87%.
+7. Csatornák: a saját hálózat a zsúfolt 6-oson van, a program a 11-est ajánlja.
+8. Riport és mentés.
+9. Kód: `modell.py` (`illesztes`, `routerjavaslat`), utána a tesztek futtatása.
 
 ### Várható kérdések
 
@@ -316,6 +326,7 @@ fejezet ugyanezt foglalja össze, a bemutatóhoz.
 | `kapcsolat_adatai(szoveg)` | a csatlakozott hálózat neve és jele dBm-ben |
 | `halozatok_kimenetbol(szoveg)` | a látható hálózatok listája |
 | `Mero.pont_merese(x, y)` | 5 minta, átlag és szórás egy ponton (közös a két mérőnek) |
+| `Mero.kornyezo_halozatok()` | a környező hálózatok listája (a valódi mérő a netsh-ból, a szimulált a demó listájából) |
 | `ValodiMero` | valódi mérés a netsh paranccsal |
 | `SzimulaltMero` | szimulált mérés a demóhoz: a modell jele plusz véletlen zaj |
 
@@ -353,10 +364,12 @@ fejezet ugyanezt foglalja össze, a bemutatóhoz.
 | Függvény | Mit csinál |
 |---|---|
 | `demo_projekt(nev)` | bemutató projekt szimulált mérésekkel és a hozzá tartozó mérő |
+| `router_athelyezese(mero, hely)`, `demo_ujramerese(projekt, mero)` | a demóban a szimulált router áthelyezése, és az összes pont újramérése az új helyről |
 | `sajat_halozat(projekt)` | a saját hálózat neve (amelyiken a legtöbb mérés készült) |
 | `modell_betanitasa(projekt)` | a modell betanítása, figyelmeztetéssel, ha rosszul illeszkedik |
 | `elemzes(projekt, modszer, kuszob_dbm)` | minden számítás egyben; szótárat ad vissza |
 | `szam(ertek)` | szám tizedesvesszővel |
+| `proba_router(projekt, e, hely)` | „mi lenne, ha ide tenném?”: a betanított modell egy másik routerhellyel; hőtérkép és lefedettség |
 | `riport(projekt, e, javaslat)` | a szöveges összefoglaló |
 
 ### `gui.py` és `gui_rajz.py` – felület
@@ -368,9 +381,10 @@ fejezet ugyanezt foglalja össze, a bemutatóhoz.
 | `projekt_valtozott`, `frissites` | mindent újraszámol (`elemzes`), és minden fület újrarajzol |
 | `meres_rajz`, `terkep_rajz`, `csatorna_rajz`, `riport_frissites` | a fülek rajzai és szövegei |
 | `kattintas`, `eger_mozgas`, `kuszob_valtozott`, `routerjavaslat`, `utolso_torlese` | a felhasználó műveletei |
+| `proba_mod_beallitasa`, `terkep_kattintas`, `proba_torlese`, `demo_ujramerese` | a próba-router: be- és kikapcsolás, lerakás kattintással, törlés, a demó újramérése |
 | `aktualis_mero`, `meres_inditasa`, `halozatok_keresese`, `sor_figyelese` | mérés és keresés háttérszálon, az eredmény átvétele a sorból |
 | `projekt_beallitasa`, `demo_betoltese`, `alaprajz_megnyitasa`, `projekt_megnyitasa`, `mentes`, `projekt_mentese`, `txt_mentese`, `png_mentese`, `csv_mentese` | projektek és fájlok |
-| `gui_rajz`: `norma`, `uj_rajz`, `alaprajz_rajzolasa`, `ajto_rajzolasa`, `pontok_rajzolasa`, `router_rajzolasa`, `szinskala_rajzolasa` | a matplotlib-rajzok közös részei (alaprajz ajtókkal, ablakokkal, területtel) és a színskála |
+| `gui_rajz`: `norma`, `uj_rajz`, `alaprajz_rajzolasa`, `ajto_rajzolasa`, `proba_rajzolasa`, `pontok_rajzolasa`, `router_rajzolasa`, `szinskala_rajzolasa` | a matplotlib-rajzok közös részei (alaprajz ajtókkal, ablakokkal, területtel) és a színskála |
 
 ## 8. A `modell.py` sorról sorra
 

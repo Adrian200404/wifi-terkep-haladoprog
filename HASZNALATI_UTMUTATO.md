@@ -96,7 +96,7 @@ A fenti kép a **Fizikai modell** módszerrel készült. Ugyanez az **IDW** mód
   Ezek a rajz apró hibái, nem valódi jelváltozások.
 - **A javasolt hely a fürdőszobában van:** a modell csak a lefedettséget nézi, azt
   nem, hova szokás routert tenni.
-- **Ha a routert máshova jelölöd, a kék folt a helyén marad.** A *Router helye* mód
+- **Ha a routert máshova jelölöd, a kék folt a helyén marad.** A *Router valódi helye* mód
   nem áthelyezi a routert, hanem megmondja a programnak, hol van valójában. A mérések
   ettől nem változnak: a demóban a mérések a 303-as laborban álló routertől
   származnak, ezért az IDW ott mutat kék foltot, bárhova jelölöd a routert. A jelölés
@@ -104,7 +104,28 @@ A fenti kép a **Fizikai modell** módszerrel készült. Ugyanez az **IDW** mód
   routert a 302-es terembe jelölöd, a modell hibája ±0,7 dB-ről ±11,7 dB-re ugrik, és
   az ablak alján megjelenik a figyelmeztetés („A modell gyengén illeszkedik…”). Olyan
   ez, mintha felmérnéd az épületet, és utána a papíron máshova rajzolnád a routert: a
-  mért értékek ugyanazok maradnak.
+  mért értékek ugyanazok maradnak. Ha azt akarod látni, mi lenne, ha máshova tennéd a routert, a *Próba-router* gombot használd.
+
+### Próba-router: mi lenne, ha ide tenném?
+
+![A próba-router a konyhában: a hőtérkép a sárga csillagtól számolva](eredmenyek/proba_router.png)
+
+- A Hőtérkép fülön nyomd meg a **Próba-router** gombot (narancssárga lesz: „Kattints a
+  térképre…”), majd kattints oda, ahova a routert tennéd.
+- A **sárga csillag** a próba-router. A térkép most azt mutatja, milyen lenne a jel, ha
+  a router ott állna: a program a mérésekből betanított modellt (n és falcsillapítás)
+  használja, csak a router helyét cseréli ki.
+- A kulcsszámok között megjelenik a **Próba-routerrel** várható lefedettség (a lakásban
+  a konyhába téve 86%), alul pedig: „A térkép a próba-router becsült jelét mutatja”.
+- A mérési pontok még a **régi mérések** színét mutatják, hiszen azok a valódi
+  routertől származnak.
+- **Valódi mérésnél** ez csak becslés: ha ki akarod próbálni, a routert tényleg át kell
+  vinni, és újra kell mérni.
+- **A demóban** a szimulált router is átkerül a próba-router helyére: az új
+  kattintásos mérések már onnan mérnek (a konyhában például −40,6 dBm). A **Demó
+  újramérése** gomb az összes pontot újraméri az új helyről, és a router oda kerül. A
+  lakásban így 87% jön ki a jósolt 86% helyett: a modell jól jósolt.
+- A **Próba törlése** gomb eltávolítja a próba-routert; a térkép újra a mérésekből készül.
 
 ### Csatornák fül
 
@@ -147,7 +168,9 @@ ismert modellből számolt, szimulált értékek.
    legalul a gyenge szobák.
 6. Nyomd meg a **Routerjavaslat** gombot: megjelenik a kék rombusz, és a lefedettség
    62%-ról 91%-ra nő.
-7. Váltsd a módszert **IDW**-re: ez csak a mérésekből becsül, a fizikai modell a
+7. Nyomd meg a **Próba-router** gombot, és kattints a konyhába: a sárga csillagtól
+   számolt térkép jelenik meg, a lefedettség 86%. A **Demó újramérése** után 87%.
+8. Váltsd a módszert **IDW**-re: ez csak a mérésekből becsül, a fizikai modell a
    falakat is figyelembe veszi.
 8. A **Csatornák** fülön a kék oszlop az ajánlott csatorna (11); a saját hálózat a
    zsúfolt 6-oson van.
@@ -165,12 +188,15 @@ a többi oldal magától frissül.
 | Fent | Alaprajz megnyitása… | új, üres projekt egy alaprajzfájlból (JSON) |
 | Fent | Projekt megnyitása… / mentése… | alaprajz, mérések, routerhely és hálózatok egy JSON-fájlban |
 | Alul | állapotsor | az utolsó üzenet; a hibák narancssárgán |
-| Mérés | Mérés / Router helye | mit csinál a kattintás: ott mér, vagy megadja, hol van valójában a router (a mérések ettől nem változnak) |
+| Mérés | Mérés / Router valódi helye | mit csinál a kattintás: ott mér, vagy megadja, hol van valójában a router (a mérések ettől nem változnak) |
 | Mérés | Mérő: Szimulált / Valódi | szimulált: a demó modelljéből számol; valódi: a gép wifijét méri, pontonként kb. 5 másodperc |
 | Mérés | Utolsó pont törlése | az utoljára mért pont törlése |
 | Hőtérkép | Fizikai modell / IDW | hogyan becsül a mért pontok között |
 | Hőtérkép | Küszöb csúszka (−85 … −50 dBm) | mi számít elég jó jelnek; alapból −67 dBm, a videóhíváshoz ajánlott minimum |
 | Hőtérkép | Routerjavaslat | a legjobb routerhely kiszámolása (kék rombusz) |
+| Hőtérkép | Próba-router | utána a térképre kattintva lerakható egy próba-router; a térkép és a lefedettség onnan számolva |
+| Hőtérkép | Próba törlése | a próba-router eltávolítása |
+| Hőtérkép | Demó újramérése | csak a demóban: az összes pont újramérése a próba-router helyéről |
 | Hőtérkép | térkép | szaggatott vonal: a küszöb határa; négyzet: a router; rombusz: a javasolt hely |
 | Csatornák | 2,4 GHz / 5 GHz | melyik sávot mutassa |
 | Csatornák | Hálózatok keresése | a környező hálózatok lekérése a kiválasztott mérővel |
@@ -219,7 +245,7 @@ Minden szoba egy téglalap, méterben, az origó a bal felső sarok, az y lefel�
 1. Indítsd el a programot, és kattints a fenti **Alaprajz megnyitása…** gombra. A mérő
    magától **Valódi**-ra áll.
 2. Kapcsolódj a felmérendő wifire.
-3. A **Mérés** fülön válaszd a **Router helye** módot, kattints oda, ahol a router
+3. A **Mérés** fülön válaszd a **Router valódi helye** módot, kattints oda, ahol a router
    van, majd válts vissza **Mérés** módra. Ha nem tudod, hol a router, a program
    kitalálja, de ahhoz legalább 6 mérés kell.
 4. Állj a laptoppal az első helyre, kattints ugyanoda az alaprajzon, és ne mozdulj kb.
@@ -247,10 +273,11 @@ Előtte készítsd elő:
 | 2:15 | **Hőtérkép** fül, váltogasd: Fizikai modell, IDW | „Az IDW csak a mérésekből becsül. A modell a falakat is figyelembe veszi, látszik a falak árnyéka.” |
 | 3:00 | Húzd a küszöb csúszkát | „A szaggatott vonal a küszöb határa; a lefedettség azonnal frissül.” |
 | 3:30 | **Routerjavaslat** | „A betanított modellel minden helyet kipróbál: a lakásban 62%-ról 91%-ra javul a lefedettség.” |
+| 3:50 | **Próba-router**, kattints a konyhába; utána **Demó újramérése** | „Megnézhetem, mi lenne, ha ide tenném a routert: a modell szerint 86% lenne. Újramérve 87% jön ki, tehát a modell jól jósol.” |
 | 4:15 | **Csatornák** fül | „A saját hálózat a zsúfolt 6-os csatornán van; a program a 11-est ajánlja.” |
 | 5:00 | **Riport** fül | „Minden egy összefoglalóban, fájlba menthető.” |
 | 5:30 | VS Code: `modell.py`, az `illesztes` és a `routerjavaslat` függvény | „Az alap a Motley–Keenan-féle többfalas modell. Az A, n, L értékét korlátos legkisebb négyzetekkel számolom ki a mérésekből.” |
-| 7:00 | Terminál: `python -m unittest discover -s tesztek` | „22 teszt, a mérési tesztek valódi, rögzített netsh kimeneten futnak.” |
+| 7:00 | Terminál: `python -m unittest discover -s tesztek` | „24 teszt, a mérési tesztek valódi, rögzített netsh kimeneten futnak.” |
 
 A várható kérdésekre a válaszok a `DOKUMENTACIO.md` 6. fejezetében vannak.
 

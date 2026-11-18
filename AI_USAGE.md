@@ -39,6 +39,7 @@ A munka kis adagokban ment, mindegyik végén működő, tesztelt állapottal:
 | 11. 18. | egyszerűsítés | a teljes kód átírása egyszerűbbre, a felület újratervezése |
 | 11. 18. | ajtók, ablakok | tervrajzszerű alaprajz ajtókkal és ablakokkal; képek és magyarázatok a dokumentációba |
 | 11. 18. | megjelenés | kézikönyv-stílusú PDF-ek, saját logó (programablak, dokumentumok) |
+| 11. 18. | próba-router | „mi lenne, ha ide tenném?” funkció, a demóban újraméréssel; a „Router valódi helye” átnevezés |
 
 ### Egyszerűsítés (2026. 11. 18.)
 
