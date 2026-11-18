@@ -66,5 +66,6 @@ wifiterkep/
   gui.py, gui_rajz.py   a grafikus felület (customtkinter + matplotlib)
 adatok/                 minta alaprajzok
 tesztek/                unittest tesztek és rögzített netsh kimenetek
-dokumentacio/           állapotjelentés és használati útmutató (Word, PDF)
+dokumentacio/           a teljes dokumentáció, állapotjelentés, használati útmutató (Word, PDF)
+eredmenyek/             a fontosabb ábrák: a lakás demó Mérés, Hőtérkép és Csatornák fülének rajza
 ```
