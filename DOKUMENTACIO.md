@@ -272,3 +272,112 @@ fejezet ugyanezt foglalja össze, a bemutatóhoz.
 | `aktualis_mero`, `meres_inditasa`, `halozatok_keresese`, `sor_figyelese` | mérés és keresés háttérszálon, az eredmény átvétele a sorból |
 | `projekt_beallitasa`, `demo_betoltese`, `alaprajz_megnyitasa`, `projekt_megnyitasa`, `mentes`, `*_mentese` | projektek és fájlok |
 | `gui_rajz`: `norma`, `uj_rajz`, `alaprajz_rajzolasa`, `pontok_rajzolasa`, `router_rajzolasa`, `szinskala_rajzolasa` | a matplotlib-rajzok közös részei és a színskála |
+
+## 8. A `modell.py` sorról sorra
+
+Ez a program legfontosabb fájlja: itt van a terjedési modell, a betanítás és a
+routerjavaslat. A sorszámok a jelenlegi fájlra vonatkoznak.
+
+### Az eleje (1–22. sor)
+
+- **1–12.** A modul leírása, benne a képlet: `jel = A − 10 · n · log10(d) − L · k`.
+- **13–17.** Importok: `math` (gyökvonás), `dataclass` (rövid osztályokhoz),
+  `numpy` (tömbök), `lsq_linear` (a korlátos legkisebb négyzetek a scipy-ból).
+- **19.** `MIN_TAVOLSAG = 0.5`: a távolság legalább fél méter. Nulla távolságnál a
+  `log10(0)` mínusz végtelen lenne, és a router közvetlen közelében a modell
+  amúgy sem pontos.
+- **20–21.** A három szám (A, n, L) megengedett tartománya. Például a
+  falcsillapítás nem lehet negatív (egy fal nem erősíti a jelet).
+- **22.** Ha egyik mérés sem lát falon át, L nem számolható ki; ilyenkor 5 dB-t
+  használunk, ami egy belső fal szokásos értéke.
+
+### A `Modell` osztály (25–40. sor)
+
+- **25–33.** Egy `dataclass`: a Python magától megírja hozzá a konstruktort. Egy
+  betanított modell a router helye (`router`), a három szám (`a`, `n`, `l`), a
+  hibája (`hiba`) és az alaprajz, amelyen a falakat számoljuk.
+- **35. `jel(x, y)`:** a modell szerinti jel egy pontban.
+  - **37.** A router koordinátáinak kibontása (`rx`, `ry`).
+  - **38.** A távolság Pitagorasz-tétellel (`np.hypot`), legalább `MIN_TAVOLSAG`.
+    Mivel `np.asarray`-t használunk, az x és y lehet egy szám, de lehet egy egész
+    tömb is: így egy hívással a hőtérkép összes cellájára számol.
+  - **39.** Hány fal van a router és a pont között (az `alaprajz.py` számolja).
+  - **40.** Maga a képlet.
+
+**Példa:** A = −38 dBm, n = 2,8, L = 6 dB, a pont 9 méterre van, 1 fal van közte:
+`−38 − 10 · 2,8 · log10(9) − 6 · 1 = −38 − 26,7 − 6 ≈ −70,7 dBm`.
+
+### `illesztes()`: a modell betanítása (43–71. sor)
+
+A mérésekből kiszámolja az A, n, L értékét, ha tudjuk, hol a router.
+
+- **52–53.** Három ismeretlen van, ezért legalább 3 mérés kell; különben hibát
+  dobunk (`ValueError`), amit a felület üzenetként mutat.
+- **54–56.** A mérések x, y helye és a mért jel (`mert`) numpy tömbökbe.
+- **58.** Minden mérés távolsága a routertől.
+- **59.** Minden méréshez a falak száma.
+- **60.** Az `X` mátrix: minden mérés egy sor, három oszloppal: `1`, `−10·log10(d)`
+  és `−k`. Így a képlet mátrixosan: `mért ≈ X · [A, n, L]`. Ez a lényeg: a
+  modell az A, n, L-ben lineáris, ezért lineáris regresszióval betanítható.
+- **62–63.** Ha van fal a mérések között, az `lsq_linear` mindhárom számot
+  kiszámolja: azt az [A, n, L]-t keresi, amelynél a hibák négyzetösszege a
+  legkisebb, de csak a 20–21. sor korlátain belül. Ez a **korlátos legkisebb
+  négyzetek módszere**. A `.x` a megoldás, amit három változóba bontunk.
+- **64–67.** Ha egyik mérés sem lát falon át, az `X` harmadik oszlopa csupa nulla,
+  L nem számolható ki: csak az első két oszloppal (`X[:, :2]`) számolunk, L pedig
+  az 5 dB-es alapérték.
+- **69.** A betanított modell becslése minden mérési pontra (`@` = mátrixszorzás).
+- **70.** A hiba (RMSE): az eltérések négyzetének átlagából gyököt vonunk. Ez
+  dB-ben megmondja, átlagosan mennyire tér el a modell a mérésektől.
+- **71.** Egy új `Modell` objektum az eredménnyel.
+
+### `racspontok()` és `jelolt_helyek()` (74–90. sor)
+
+- **74–85.** Két egymásba ágyazott `while` ciklus végigmegy az alaprajzon `lepes`
+  méterenként (a cellák közepétől, ezért indul `lepes / 2`-ről), és megtartja
+  azokat a pontokat, amelyek valamelyik szobában vannak.
+- **88–90.** A lehetséges routerhelyek: ugyanezek a rácspontok, de csak azok,
+  amelyek nincsenek 0,3 m-nél közelebb egy falhoz. (Egy pontosan falon álló
+  routernél a falszámlálás tévesen azt mutatná, hogy a jel nem megy át azon a falon.)
+  Ez egy lista-értelmezés (list comprehension): egy sorban szűr egy listát.
+
+### `router_becslese()`: ha nem tudjuk, hol a router (93–106. sor)
+
+Ez a **rácskeresés**.
+
+- **99–100.** A helynek is van két ismeretlenje (x, y), ezért itt legalább 6 mérés kell.
+- **101.** Még nincs legjobb jelölt.
+- **102–105.** Minden lehetséges helyre betanítjuk a modellt (`illesztes`), és
+  megjegyezzük azt, amelyiknek a legkisebb a hibája. Ahol a router valójában
+  van, ott illeszkednek legjobban a mérések.
+- **106.** A legjobb modell; benne a becsült routerhely is.
+
+### `routerjavaslat()`: hova tegyük a routert (109–130. sor)
+
+Ez egy **kimerítő keresés**: minden lehetséges helyet kipróbál.
+
+- **116.** Az alaprajzot a modellből vesszük.
+- **118–120.** Az értékelő pontok fél méterenként az épületen belül, külön x és
+  y tömbben, hogy a `jel()` egyszerre mindegyikre számolhasson.
+- **122.** Még nincs legjobb hely.
+- **123.** Végigmegyünk minden lehetséges routerhelyen.
+- **124.** Egy „próba” modell: ugyanaz az A, n, L (az épület tulajdonságai), csak
+  a router más helyen van.
+- **125.** A próba szerinti jel az összes értékelő pontban.
+- **126.** A lefedettség: a `jelek >= kuszob_dbm` igaz/hamis tömb, az átlaga
+  pedig az igazak aránya (pl. 0,85 = 85%).
+- **127.** A pontszám egy pár: (lefedettség, átlagjel). A Python a párokat
+  előbb az első elem szerint hasonlítja össze, egyenlőségnél a második szerint:
+  így a lefedettség dönt, holtversenynél a nagyobb átlagjel.
+- **128–129.** Ha ez jobb az eddigi legjobbnál, ez lesz az új legjobb.
+- **130.** Az eredmény szótárban: a hely és a várható lefedettség.
+
+### Ha a tanár kis módosítást kér
+
+| Kérés | Hol | Mit kell átírni |
+|---|---|---|
+| A router legyen legalább fél méterre a falaktól | `alaprajz.py`, `MIN_FALTAVOLSAG` | `0.3` → `0.5` |
+| Sűrűbb keresés a routerjavaslatnál | `routerjavaslat()` hívásánál a `lepes` | `1.0` → `0.5` (lassabb, de pontosabb) |
+| Más alapértelmezett falcsillapítás | 22. sor | `5.0` → pl. `8.0` (vastag betonfal) |
+| A falcsillapítás legfeljebb 10 dB lehessen | 21. sor | `[0, 6, 20]` → `[0, 6, 10]` |
+| Más küszöb a lefedettséghez | `elemzes.py`, `KUSZOB_DBM` | `-67.0` → pl. `-70.0` |

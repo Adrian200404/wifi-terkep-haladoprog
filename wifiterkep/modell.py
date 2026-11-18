@@ -71,18 +71,23 @@ def illesztes(alaprajz, pontok, router):
     return Modell(tuple(router), float(a), float(n), float(l), hiba, alaprajz)
 
 
-def jelolt_helyek(alaprajz, lepes=1.0):
-    """Lehetséges routerhelyek rácson: szobán belül, és nem túl közel a falakhoz."""
-    helyek = []
+def racspontok(alaprajz, lepes):
+    """Az épületen belüli rácspontok listája, lepes méterenként."""
+    pontok = []
     x = lepes / 2
     while x < alaprajz.szelesseg_m:
         y = lepes / 2
         while y < alaprajz.magassag_m:
-            if alaprajz.szoba_neve(x, y) and not alaprajz.falhoz_kozel(x, y):
-                helyek.append((x, y))
+            if alaprajz.szoba_neve(x, y):
+                pontok.append((x, y))
             y += lepes
         x += lepes
-    return helyek
+    return pontok
+
+
+def jelolt_helyek(alaprajz, lepes=1.0):
+    """Lehetséges routerhelyek rácson: szobán belül, és nem túl közel a falakhoz."""
+    return [(x, y) for x, y in racspontok(alaprajz, lepes) if not alaprajz.falhoz_kozel(x, y)]
 
 
 def router_becslese(alaprajz, pontok, lepes=1.0):
@@ -110,7 +115,7 @@ def routerjavaslat(modell, kuszob_dbm, lepes=1.0):
     """
     alaprajz = modell.alaprajz
     # Az értékelő pontok: fél méterenként, az épületen belül.
-    pontok = [(x, y) for x, y in racspontok(alaprajz, 0.5)]
+    pontok = racspontok(alaprajz, 0.5)
     px = np.array([p[0] for p in pontok])
     py = np.array([p[1] for p in pontok])
 
@@ -123,17 +128,3 @@ def routerjavaslat(modell, kuszob_dbm, lepes=1.0):
         if legjobb is None or pontszam > legjobb[0]:
             legjobb = (pontszam, hely)
     return {"hely": legjobb[1], "lefedettseg": legjobb[0][0]}
-
-
-def racspontok(alaprajz, lepes):
-    """Az épületen belüli rácspontok listája, lepes méterenként."""
-    pontok = []
-    x = lepes / 2
-    while x < alaprajz.szelesseg_m:
-        y = lepes / 2
-        while y < alaprajz.magassag_m:
-            if alaprajz.szoba_neve(x, y):
-                pontok.append((x, y))
-            y += lepes
-        x += lepes
-    return pontok
