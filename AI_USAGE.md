@@ -37,6 +37,7 @@ A munka kis adagokban ment, mindegyik végén működő, tesztelt állapottal:
 | 11. 07. | 1c–1d, 2a–2d, 3 | tesztek, csatornaelemzés, demó, elemzés; a felület négy oldala; dokumentáció |
 | 11. 12. | | állapotjelentés, használati útmutató, ez a fájl, GitHub |
 | 11. 18. | egyszerűsítés | a teljes kód átírása egyszerűbbre, a felület újratervezése |
+| 11. 18. | ajtók, ablakok | tervrajzszerű alaprajz ajtókkal és ablakokkal; képek és magyarázatok a dokumentációba |
 
 ### Egyszerűsítés (2026. 11. 18.)
 

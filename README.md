@@ -39,7 +39,8 @@ minden kipróbálható.
 4. **Riport** fül: szöveges összefoglaló, mentés TXT, PNG és CSV formátumba.
 
 Saját épülethez az *Alaprajz megnyitása* gombbal egy JSON-alaprajzot kell
-betölteni (minta: `adatok/minta_lakas.json`).
+betölteni (minta: `adatok/minta_lakas.json`). Az ajtók és az ablakok megadása nem
+kötelező; az ajtónyílásokban a program nem számol falat.
 
 ## Tesztek
 
@@ -47,7 +48,7 @@ betölteni (minta: `adatok/minta_lakas.json`).
 python -m unittest discover -s tesztek
 ```
 
-20 teszt. A mérési tesztek a gépen rögzített, valódi `netsh` kimeneten futnak,
+22 teszt. A mérési tesztek a gépen rögzített, valódi `netsh` kimeneten futnak,
 ezért wifi nélkül is lefutnak.
 
 ## Mappaszerkezet
@@ -67,5 +68,5 @@ wifiterkep/
 adatok/                 minta alaprajzok
 tesztek/                unittest tesztek és rögzített netsh kimenetek
 dokumentacio/           a teljes dokumentáció, állapotjelentés, használati útmutató (Word, PDF)
-eredmenyek/             a fontosabb ábrák: a lakás demó Mérés, Hőtérkép és Csatornák fülének rajza
+eredmenyek/             a fontosabb ábrák: alaprajz, hőtérképek (modell, IDW, iskolai szint), csatornák
 ```

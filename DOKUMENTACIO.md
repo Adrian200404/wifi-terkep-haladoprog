@@ -80,7 +80,8 @@ negatív falcsillapítás). Ha egyik mérés sem lát falon át, L-t 5 dB-re ál
 
 **Falszámlálás** (`alaprajz.py`). A falakat a szobák éleiből számoljuk; az egy
 vonalra eső, átfedő éleket egy fallá vonjuk össze, hogy két szoba közös fala
-egyszer számítson. Két szakasz akkor metszi egymást, ha mindkettő végpontjai a
+egyszer számítson. Az ajtónyílásokat kivágjuk a falakból (`kivonas()`), mert ott a jel
+fal nélkül megy át. Két szakasz akkor metszi egymást, ha mindkettő végpontjai a
 másik egyenesének két különböző oldalán vannak (a vektoriális szorzatok előjele
 ellentétes).
 
@@ -89,7 +90,7 @@ rácsponton betanítjuk a modellt, és az a hely nyer, ahol a legkisebb a hiba.
 
 **Routerjavaslat.** A betanított A, n, L értékekkel minden jelölt helyre kiszámoljuk
 a jelet az épület fél méteres rácspontjain, és az a hely nyer, ahol a legtöbb pont
-éri el a küszöböt. A jelöltek legalább 0,3 m-re vannak a falaktól (egy pontosan
+éri el a küszöböt. A jelöltek legalább 0,3 m-re vannak a falaktól és az ajtóktól (egy pontosan
 falon álló router „nem menne át” azon a falon, és ez torzítaná az eredményt).
 
 ### 3.3 Hőtérkép (`terkep.py`)
@@ -104,6 +105,70 @@ is látszik rajta.
 A **lefedettség** a küszöb (alapból −67 dBm) feletti cellák aránya, a **gyenge
 szobák** azok, ahol a becsült átlagjel a küszöb alatt van.
 
+### A kétféle hőtérkép és a kétféle mérés
+
+A program kétféle hőtérképet rajzol; a Hőtérkép fülön lehet váltani köztük.
+Mindkét kép a lakás demóból készült, a javasolt routerhellyel.
+
+![Hőtérkép a fizikai modellel (lakás demó)](eredmenyek/hoterkep_modell.png)
+
+![Hőtérkép IDW-vel (lakás demó)](eredmenyek/hoterkep_idw.png)
+
+| | Fizikai modell | IDW |
+|---|---|---|
+| Miből számol | a betanított terjedési modellből (távolság és falak) | csak a mért pontokból |
+| Mit látunk rajta | éles színváltás a falaknál, az ajtókon át befelé „sugarak” | foltok a mérések körül; a falakat nem ismeri |
+| Mikor jó | ha tudjuk, hol a router: a falak mögé is jól becsül | ha nincs modell (kevés mérés, ismeretlen router), vagy sok, sűrű mérés van |
+| Mit tud még | ezzel működik a routerjavaslat és a routerhely-becslés | a mérési pontokban pontosan a mért értéket mutatja |
+| Átlagos hibája a lakás demón | 0,24 dB | 3,08 dB |
+
+A lefedettség a két módszerrel kicsit eltér (a lakásban 62% és 68%), mert a
+mérések között másképp becsülnek.
+
+### Mit miért látunk a hőtérképeken
+
+- **A kis kör a gyerekszobában (IDW).** A gyerekszoba (9,55; 4,90) pontjában
+  −64,8 dBm-et mértünk, a szoba többi pontjában −76 … −84 dBm-et. Ez a pont
+  pont olyan vonalban van, hogy a routertől két ajtón át (Nappali–Konyha,
+  Konyha–Gyerekszoba) fal nélkül éri el a jel; a többi pontig 2–3 fal van. A
+  mért érték a küszöb (−67 dBm) felett van, a szomszédai alatta. Az IDW a
+  mérési pontban pontosan a mért értéket adja, és onnan távolodva gyorsan a
+  többi mérés felé húz, ezért a pont köré egy kis „buborék” kerül, és a küszöb
+  szaggatott vonala körbezárja. Ez az IDW jellegzetessége: minden mérés köré
+  foltot rajzol (angolul *bull's-eye effect*).
+- **Ugyanez a fizikai modellen sávként látszik:** az ajtókon át befelé futó
+  világosabb „sugár”, mert a modell tudja, hogy azon a vonalon nincs fal.
+- **Éles színváltás a falaknál (modell):** minden fal kb. 6 dB csillapítás,
+  ezért a fal két oldalán ugrik a szín.
+- **Átlós sávok a szobákban (modell):** a sáv határán a routerből húzott egyenes
+  épp egy fal végénél vagy egy ajtó szélénél megy el; az egyik oldalán eggyel
+  több falon megy át a jel. Ezért a sávok a router felől sugárirányban indulnak.
+- **Világos folt a router körül:** a router közelében a legerősebb a jel; 0,5 m-en
+  belül a modell nem számol kisebb távolsággal.
+- **Lépcsős szélek és apró „szigetek” a falak mentén:** a hőtérkép rácsból áll
+  (a hosszabbik oldalon 100 cella). Ahol egy rácspont épp a fal vonalára esik,
+  a falszámlálás egy-egy cellánál eltérhet. Ezek a rajz apró hibái, nem valódi
+  jelváltozások.
+- **A mérőpont és a térkép színe eltérhet:** a pont a mért értéket mutatja, a
+  térkép a becsültet (a modellnél a mérés a zaj miatt 1–2 dB-lel eltér).
+- **IDW-n a mérésektől távol** a becslés az összes mérés átlaga felé tart, ezért
+  a sarkok kevésbé szélsőségesek, mint a modellen.
+- **A javasolt hely a fürdőszobában van:** a modell csak a lefedettséget nézi,
+  azt nem, hogy hova szokás routert tenni (lásd a korlátokat).
+
+A mérésnek is két módja van (Mérés fül, *Mérő* kapcsoló):
+
+| | Szimulált | Valódi |
+|---|---|---|
+| Honnan jön a jel | a demó „igazi” modelljéből, 2 dB-es véletlen zajjal | a gép wifi-adapteréből, a `netsh wlan show interfaces` paranccsal |
+| Mire jó | bemutató és tesztelés wifi nélkül; mivel a helyes válasz ismert, ellenőrizhető vele a program | valódi épület felmérése |
+| Egy mérés ideje | kb. fél másodperc | kb. 5 másodperc (5 minta, köztük 1 s) |
+
+Az iskolai szint hőtérképe a fizikai modellel és a javasolt routerhellyel (a
+folyosón):
+
+![Az oktatási szint hőtérképe](eredmenyek/hoterkep_oktatasi.png)
+
 ### 3.4 Csatornaelemzés (`csatorna.py`)
 
 ```
@@ -116,6 +181,13 @@ ezért `átfedés = max(0, 1 − |különbség MHz-ben| / 20)`; az ajánlás az 
 közül a legkevésbé zavart. 5 GHz-en csak az azonos csatorna zavar. A saját
 hálózat nem számít.
 
+![A Csatornák fül a lakás demóban](eredmenyek/csatornak_ful.png)
+
+Minden oszlop egy csatorna, a magassága a zavar dBm-ben (alacsonyabb = jobb, a
+−100 dBm azt jelenti, hogy nincs zavar). A kék oszlop az ajánlott csatorna; a 6-os
+körül „hegy” van, mert ott sok hálózat sugároz, és a szomszédos csatornák is
+zavarják egymást.
+
 ### 3.5 Felület (`gui.py`)
 
 Egy customtkinter ablak négy füllel, beágyazott matplotlib rajzokkal. A mérés
@@ -123,10 +195,22 @@ háttérszálon fut; az eredményt egy `queue` sorba teszi, amit a főablak 100 
 kiolvas (a tkinter csak a saját szálából hívható). A színskála piros (gyenge) –
 szürke (küszöb) – kék (erős), és a küszöb határát szaggatott vonal jelöli.
 
+Az alaprajz tervrajzszerű (a lakás demó a Mérés fülön):
+
+![A Mérés fül: a lakás alaprajza ajtókkal és ablakokkal](eredmenyek/meres_ful.png)
+
+- A sötétszürke téglalapok a szobák; a bal felső sarokban a nevük és a területük.
+- A vastag világos vonal a fal. A falban lévő rés az ajtó: a vékony vonal az
+  ajtólap, a szaggatott negyedkör a nyitás iránya. Az ajtónyílásban a program nem
+  számol falat.
+- A külső falon a kék vonal az ablak (csak rajz, a számításban falnak számít).
+- A körök a mérések, a színük a mért jel (kék = erős, szürke = a küszöb körül,
+  narancs és piros = gyenge); a fehér négyzet a router; alul a színskála.
+
 ## 4. Tesztelés és eredmények
 
-20 unittest (`tesztek` mappa): netsh-feldolgozás valódi, rögzített kimeneten,
-falszámlálás, modellbetanítás, routerhely-becslés, routerjavaslat, IDW,
+22 unittest (`tesztek` mappa): netsh-feldolgozás valódi, rögzített kimeneten,
+falszámlálás (ajtónyílással is), modellbetanítás, routerhely-becslés, routerjavaslat, IDW,
 csatornaelemzés, mentés. A felületet rejtett ablakkal végigpróbáltam, a valódi
 mérés ezen a gépen kb. 5 s alatt lefut.
 
@@ -135,12 +219,12 @@ A demók mérései ismert „igazi” modellből készültek 2 dB-es zajjal:
 | | Lakás | Oktatási szint |
 |---|---|---|
 | Mérési pontok | 23 | 46 |
-| Igazi / betanított n | 2,8 / 2,79 | 3,0 / 3,04 |
-| Igazi / betanított L | 6,0 / 5,76 dB | 5,0 / 5,09 dB |
+| Igazi / betanított n | 2,8 / 2,75 | 3,0 / 3,01 |
+| Igazi / betanított L | 6,0 / 5,93 dB | 5,0 / 5,15 dB |
 | A modell hibája | ±0,7 dB | ±0,7 dB |
 | Becsült routerhely hibája | 0,71 m | 0,50 m |
-| Lefedettség most → a javasolt hellyel | 57% → 85% | 22% → 33% |
-| A hőtérkép átlagos hibája: IDW / modell | 2,95 / 0,27 dB | 3,18 / 0,26 dB |
+| Lefedettség most → a javasolt hellyel | 62% → 91% | 23% → 35% |
+| A hőtérkép átlagos hibája: IDW / modell | 3,08 / 0,24 dB | 3,33 / 0,27 dB |
 
 A modell itt azért ilyen pontos, mert a szimulált mérések is ugyanabból a
 modellből készültek; valódi épületben a különbség kisebb lesz. A becsült
@@ -152,6 +236,7 @@ routerhely hibája az 1 méteres keresőrács miatt van.
 - A Windows a jelerősséget csak néhány másodpercenként frissíti, ezért egy
   ponton a szórás gyakran 0.
 - A modell egyszerűsít: minden fal egyformán csillapít, nincs emelet és bútor.
+- Az ajtókat nyitott nyílásnak vesszük; egy csukott ajtó a valóságban kicsit csillapít.
 - A routerjavaslat egy routerre szól; a router bárhova kerülhet (fürdőszobába is).
 
 ## 6. Bemutatás menete (kb. 8 perc)
@@ -160,7 +245,7 @@ routerhely hibája az 1 méteres keresőrács miatt van.
 2. Mérés kattintással; az egeret egy pont fölé víve látszik az átlag és a szórás.
 3. Valódi mérés a *Valódi* mérővel, a terem wifijén.
 4. Hőtérkép: *Fizikai modell* és *IDW* váltása, a küszöb csúszkája.
-5. *Routerjavaslat*: a lakásban 57% → 85%.
+5. *Routerjavaslat*: a lakásban 62% → 91%.
 6. Csatornák: a saját hálózat a zsúfolt 6-oson van, a program a 11-est ajánlja.
 7. Riport és mentés.
 8. Kód: `modell.py` (`illesztes`, `routerjavaslat`), utána a tesztek futtatása.
@@ -188,14 +273,16 @@ fejezet ugyanezt foglalja össze, a bemutatóhoz.
 | `Szoba.benne_van(px, py)` | igaz, ha a pont a szobában van |
 | `Alaprajz.szoba_neve(x, y)` | a szoba neve, amelyben a pont van (vagy `None`) |
 | `Alaprajz.falak_szama(rx, ry, px, py)` | hány falat metsz a routert és a pontot összekötő szakasz; sok pontra egyszerre is |
-| `Alaprajz.falhoz_kozel(x, y)` | igaz, ha a pont 0,3 m-nél közelebb van egy falhoz |
+| `Alaprajz.falhoz_kozel(x, y)` | igaz, ha a pont 0,3 m-nél közelebb van egy falhoz vagy ajtóhoz |
+| `Nyilas.vegpontok()` | egy ajtó vagy ablak két végpontja a falon |
 | `Alaprajz.szotar()` | az alaprajz szótárként, a mentéshez |
 | `oldal(a, b, p)` | vektoriális szorzat: a P pont az A→B egyenes melyik oldalán van |
 | `szakaszok_metszik(p1, p2, q1, q2)` | metszi-e egymást két szakasz |
 | `pont_szakasz_tavolsag(p, a, b)` | egy pont távolsága egy szakasztól |
 | `falak_szobakbol(szobak)` | a falak listája a szobák széleiből |
 | `osszevonas(szakaszok)` | az átfedő szakaszok összevonása (közös fal egyszer számít) |
-| `alaprajz_szotarbol(adat)`, `alaprajz_betoltese(fajlnev)` | alaprajz betöltése JSON-ból, ellenőrzéssel |
+| `kivonas(szakaszok, lyukak)` | az ajtónyílások kivágása a falakból |
+| `alaprajz_szotarbol(adat)`, `nyilas_szotarbol(adat)`, `alaprajz_betoltese(fajlnev)` | alaprajz (szobák, ajtók, ablakok) betöltése JSON-ból, ellenőrzéssel |
 
 ### `adatok.py` – adatszerkezetek és mentés
 
@@ -271,7 +358,7 @@ fejezet ugyanezt foglalja össze, a bemutatóhoz.
 | `kattintas`, `eger_mozgas`, `kuszob_valtozott`, `routerjavaslat`, `utolso_torlese` | a felhasználó műveletei |
 | `aktualis_mero`, `meres_inditasa`, `halozatok_keresese`, `sor_figyelese` | mérés és keresés háttérszálon, az eredmény átvétele a sorból |
 | `projekt_beallitasa`, `demo_betoltese`, `alaprajz_megnyitasa`, `projekt_megnyitasa`, `mentes`, `*_mentese` | projektek és fájlok |
-| `gui_rajz`: `norma`, `uj_rajz`, `alaprajz_rajzolasa`, `pontok_rajzolasa`, `router_rajzolasa`, `szinskala_rajzolasa` | a matplotlib-rajzok közös részei és a színskála |
+| `gui_rajz`: `norma`, `uj_rajz`, `alaprajz_rajzolasa`, `ajto_rajzolasa`, `pontok_rajzolasa`, `router_rajzolasa`, `szinskala_rajzolasa` | a matplotlib-rajzok közös részei (alaprajz ajtókkal, ablakokkal, területtel) és a színskála |
 
 ## 8. A `modell.py` sorról sorra
 
@@ -337,7 +424,7 @@ A mérésekből kiszámolja az A, n, L értékét, ha tudjuk, hol a router.
   méterenként (a cellák közepétől, ezért indul `lepes / 2`-ről), és megtartja
   azokat a pontokat, amelyek valamelyik szobában vannak.
 - **88–90.** A lehetséges routerhelyek: ugyanezek a rácspontok, de csak azok,
-  amelyek nincsenek 0,3 m-nél közelebb egy falhoz. (Egy pontosan falon álló
+  amelyek nincsenek 0,3 m-nél közelebb egy falhoz vagy ajtóhoz. (Egy pontosan falon álló
   routernél a falszámlálás tévesen azt mutatná, hogy a jel nem megy át azon a falon.)
   Ez egy lista-értelmezés (list comprehension): egy sorban szűr egy listát.
 
