@@ -24,7 +24,7 @@ több hibája volt, ezért nem javítgattuk, hanem újraterveztük:
 - a főablak egyetlen 580 soros osztály volt, nehezen bemutatható.
 
 Egy részét átvettük: a Windows `wlanapi.dll` ctypes-os hívását, tisztított,
-magyar nevű változatban (`wlan_api.py`).
+magyar nevű változatban (`wlan_api.py`); ez az egyszerűsítéskor kimaradt.
 
 ## A munka menete (Claude Code)
 
@@ -36,6 +36,24 @@ A munka kis adagokban ment, mindegyik végén működő, tesztelt állapottal:
 | 11. 05. | 1b, 1c | mérés (`meres.py`, `wlan_api.py`), interpoláció, terjedési modell |
 | 11. 07. | 1c–1d, 2a–2d, 3 | tesztek, csatornaelemzés, demó, elemzés; a felület négy oldala; dokumentáció |
 | 11. 12. | | állapotjelentés, használati útmutató, ez a fájl, GitHub |
+| 11. 18. | egyszerűsítés | a teljes kód átírása egyszerűbbre, a felület újratervezése |
+
+### Egyszerűsítés (2026. 11. 18.)
+
+Az első teljes változat (kb. 2800 sor, 75 teszt) működött, de túl bonyolult lett
+a bemutatáshoz és a megértéshez. Ezért megkértem a Claude-ot, hogy írja át:
+
+- „A 2. verziót úgy kéne átírni, mintha teljesen én írtam volna: könnyű módokkal,
+  nem nehéz függvényekkel, minden kommentelve, mert ez így a tanárnak sok. A GUI is
+  jó legyen, felesleg ne legyen: egyszerű, bemutatható, működő app.”
+
+Az eredmény kb. 1360 sor és 20 teszt lett. Kimaradt: a Windows wifi-könyvtár
+ctypes-os hívása, a lineáris és a hibrid hőtérkép, a több routeres javaslat a mohó
+algoritmussal, a mérés leállítása. Megmaradt a mérés, a hőtérkép, a fizikai modell,
+a routerjavaslat és a csatornaelemzés. Az átírást is a Claude végezte; a célja az
+volt, hogy a kód minden részét megértsem és el tudjam magyarázni.
+
+Az első (Codex-es) változat mappáját ekkor töröltük, mert nem volt benne használt rész.
 
 A GitHub-repót 2026. 11. 12-én hoztam létre; az ez előtti munka a fenti
 adagokban, helyben készült, ezért az első commitok a mostani állapotot rögzítik.
@@ -59,7 +77,8 @@ A korábbi beszélgetések kéréseit összefoglalva, a későbbieket szó szeri
 
 ## Mit kaptam
 
-- A teljes forráskódot (`wifiterkep` csomag, kb. 2800 sor) és 75 unittestet.
+- A teljes forráskódot (`wifiterkep` csomag; először kb. 2800 sor és 75 teszt,
+  az egyszerűsítés után kb. 1360 sor és 20 teszt).
 - A `README.md`-t, a `DOKUMENTACIO.md`-t, az állapotjelentést és a használati
   útmutatót.
 - Magyarázatokat a kód működéséről és az algoritmusokról.
@@ -73,7 +92,8 @@ Ezek több hibát is kimutattak, amelyeket javítottunk:
   ezért a routerjavaslat mindig falra került. A képernyőkép mutatta meg, a
   jelöltek azóta legalább 0,3 m-re vannak a falaktól (teszt is ellenőrzi).
 - **A mohó elhelyezés gyengesége:** egy teszt mutatta ki, hogy folyosón két
-  routernél csak 76% a lefedettség; cserés javítás került bele.
+  routernél csak 76% a lefedettség; cserés javítás került bele (a több routeres
+  javaslat az egyszerűsítéskor kimaradt).
 - **Pontatlan dBm:** valódi mérés mutatta meg, hogy a százalékból átváltott
   érték (−60 dBm) eltér a valóditól (−66 dBm), ezért elsőként az `Rssi` sort
   használjuk.
@@ -92,4 +112,4 @@ melyik részeket értem már teljesen.*
 
 - [ ] A program kipróbálása kézzel, mindegyik oldal
 - [ ] Valódi mérés egy épületben
-- [ ] A fontosabb modulok átnézése és megértése (`modell.py`, `meres.py`, `interpolacio.py`)
+- [ ] A fontosabb modulok átnézése és megértése (`modell.py`, `meres.py`, `terkep.py`)

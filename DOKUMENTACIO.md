@@ -4,372 +4,271 @@ Készítette: Dancsák Adrián Attila (RKMQ3A) · Haladó Programozás, félévi
 
 ## 1. A feladat
 
-Otthon és iskolában is gyakori kérdés, hogy hol gyenge a wifi, és hova kellene
-tenni a routert. A program erre ad választ:
+A program arra ad választ, hol gyenge a wifi egy lakásban vagy egy iskolai
+szinten, és hova kellene tenni a routert:
 
 1. **Mér**: az alaprajzon kattintott pontokban megméri a jelerősséget.
 2. **Térképez**: a mért pontokból hőtérképet készít az egész alaprajzra.
-3. **Elemez**: megkeresi a küszöb alatti (gyenge) zónákat, és megmondja, mely
-   szobákat érintik.
-4. **Tervez**: fizikai modellt illeszt a mérésekre, és ezzel kiszámolja, hova
-   kerüljön egy vagy több router, hogy a lehető legnagyobb terület legyen lefedve.
-5. **Csatornát ajánl**: a környező hálózatok alapján megmondja, melyik
-   csatornán a legkisebb a zavar.
+3. **Elemez**: kiszámolja a lefedettséget és a gyenge szobákat.
+4. **Tervez**: fizikai modellt tanít a mérésekre, és ezzel megkeresi a legjobb routerhelyet.
+5. **Csatornát ajánl** a környező hálózatok alapján.
 
-A program erőssége az algoritmikus rész. A felület csak megjeleníti, amit a
-`wifiterkep` csomag kiszámol, és a csomag minden része felület nélkül is
-tesztelhető.
+## 2. Mit használtam és miért
 
-## 2. Mit használtunk és miért
-
-| Eszköz | Mire | Miért ezt |
+| Eszköz | Mire | Miért |
 |---|---|---|
-| Python 3.12 | minden | ezt tanultuk; a tudományos könyvtárai kiválóak |
-| `subprocess` + `re` | a `netsh wlan` parancs futtatása és feldolgozása | beépített, nem kell hozzá telepítés; a reguláris kifejezéssel a kimenet soronként feldolgozható |
-| `ctypes` | a Windows `wlanapi.dll` hívása | a netsh a környező hálózatokra csak százalékot ad, a DLL viszont valódi dBm-et; a ctypes beépített, nem kell külső csomag |
-| `numpy` | rácsok, távolságmátrixok, falszámlálás | vektorizált műveletekkel több ezer pontot ciklus nélkül, gyorsan lehet számolni |
-| `scipy` | `lsq_linear`, `griddata`, `ndimage.label` | bevált, tesztelt algoritmusok: korlátos legkisebb négyzetek, háromszögelés, összefüggő régiók |
-| `matplotlib` | hőtérkép, oszlopdiagram | beágyazható a tkinter ablakba (`FigureCanvasTkAgg`) |
-| `customtkinter` | a felület | a tkinterre épül (amit tanultunk), de modern kinézetű, sötét témával |
-| `threading` + `queue` | mérés és tervezés a háttérben | a mérés másodpercekig tart; enélkül az ablak lefagyna |
-| `unittest` | tesztek | beépített, nem kell hozzá telepítés |
-| `dataclasses` | adatszerkezetek | rövid, olvasható osztályok, automatikus összehasonlítással a tesztekhez |
-
-**Tervezési döntések:**
-
-- **A logika és a felület külön van.** A `wifiterkep` modulok nem importálják
-  a felületet. A felület a számítást az `elemzes` modulon keresztül kéri;
-  közvetlenül csak a mérést, a mentést és a háttérben futó routertervezést
-  (`modell.elhelyezes`) indítja.
-  Ezért a logika gyorsan, ablak nélkül tesztelhető.
-- **A mérő cserélhető.** A `Mero` alaposztálynak két leszármazottja van: a
-  `JelMero` valódi mérést végez, a `SzimulaltMero` modellből számol. A felület
-  ugyanúgy kezeli mindkettőt (polimorfizmus).
-- **Magyar nevek.** Függvények, változók és megjegyzések magyarul, hogy a kód
-  a bemutatón könnyen követhető legyen.
-- **Koordináták méterben**, az origó a bal felső sarokban, az y lefelé nő
-  (mint a képeken).
+| `subprocess` | a `netsh wlan` parancs futtatása | a Windows ezzel adja meg a wifi adatait, telepítés nélkül |
+| szövegfeldolgozás (`partition`, `split`) | a `netsh` kimenetének „Kulcs : érték” sorai | egyszerű és érthető |
+| `statistics` | átlag és szórás egy pont 5 mintájából | a jel folyamatosan ingadozik |
+| `dataclasses` | mérési pont, hálózat, projekt, modell | rövid, olvasható osztályok |
+| `json`, `csv` | projekt mentése, mérések exportja | ember által is olvasható fájlok |
+| saját kivételek (`MeresiHiba`, `AdatHiba`, `AlaprajzHiba`) | hibakezelés | a felület üzenetet ír, nem omlik össze |
+| `numpy` | a hőtérkép rácsa, sok pont egyszerre | gyors és tömör |
+| `scipy.optimize.lsq_linear` | a modell betanítása | korlátos legkisebb négyzetek egy hívással |
+| `matplotlib` | hőtérkép, oszlopdiagram | beágyazható a tkinter ablakba |
+| `customtkinter` | a felület | a tanult tkinterre épül, modern kinézettel |
+| `threading` + `queue` | mérés a háttérben | a mérés 5 s, közben ne fagyjon le az ablak |
+| `unittest` | tesztek | beépített, bizonyítja a számítások helyességét |
 
 ## 3. Algoritmusok
 
 Az alap algoritmus a **Motley–Keenan-féle többfalas terjedési modell**
-(multi-wall model, 1988), amely a log-távolságos útcsillapítási modellt
-(log-distance path loss) egészíti ki a falak csillapításával. A módszerek
-pontos neve:
+(multi-wall model): a log-távolságos útcsillapítási modell (log-distance path
+loss) kiegészítve a falak csillapításával.
 
-| Feladat | A módszer pontos neve | Hol a kódban |
+| Feladat | Módszer | Hol a kódban |
 |---|---|---|
-| Jelterjedés | Motley–Keenan többfalas modell (log-distance path loss + falcsillapítás) | `modell.py` |
-| Modellillesztés | korlátos lineáris legkisebb négyzetek módszere (bounded least squares, Trust Region Reflective) | `modell.illesztes()` |
-| Routerhely becslése | durva–finom rácskeresés (coarse-to-fine grid search), kötegelt normálegyenletekkel | `modell.router_becslese()` |
-| Router-elhelyezés | maximális lefedési feladat (maximum coverage problem) mohó algoritmussal és cserés lokális kereséssel; a mohó lépés (1 − 1/e) garanciája Nemhauser, Wolsey és Fisher (1978) tétele | `modell.elhelyezes()` |
-| Hőtérkép | inverz távolsággal súlyozás (IDW, Shepard-módszer); Delaunay-háromszögelés lineáris interpolációval; hibrid: modell + a maradékok IDW-je | `interpolacio.py` |
-| Gyenge zónák | összefüggő komponensek címkézése (connected-component labeling), 4-szomszédság | `interpolacio.gyenge_zonak()` |
-| Falszámlálás | szakaszmetszés-teszt vektoriális szorzattal (orientációs teszt) | `alaprajz.falak_szama()` |
-| Csatornaelemzés | spektrális átfedéssel súlyozott interferencia-összegzés mW-ban | `csatorna.py` |
+| Jelterjedés | Motley–Keenan többfalas modell | `modell.Modell.jel()` |
+| A modell betanítása | korlátos lineáris legkisebb négyzetek módszere | `modell.illesztes()` |
+| Routerhely becslése | rácskeresés (grid search) | `modell.router_becslese()` |
+| Routerjavaslat | kimerítő keresés a jelölt helyeken, a lefedettség maximalizálása | `modell.routerjavaslat()` |
+| Hőtérkép | inverz távolsággal súlyozás (IDW, Shepard-módszer) vagy a modell | `terkep.idw()`, `Modell.jel()` |
+| Falszámlálás | szakaszmetszés vektoriális szorzattal | `alaprajz.szakaszok_metszik()` |
+| Csatornaelemzés | átfedéssel súlyozott zavar-összegzés mW-ban | `csatorna.zavar_csatornankent()` |
 
-### 3.1 A netsh kimenet feldolgozása (`meres.py`)
+### 3.1 Mérés (`meres.py`)
 
-A `netsh wlan show interfaces` kimenete `Kulcs : érték` sorokból áll. Egy
-sort ez a reguláris kifejezés bont szét:
+A `netsh wlan show interfaces` kimenetének minden sorát az első kettőspontnál
+vágjuk ketté (`sor.partition(":")`), mert az értékben is lehet kettőspont (a
+BSSID-ben). A jelerősség az `Rssi` sorból jön dBm-ben; ha nincs ilyen sor, a
+százalékos `Signal` sorból: `dBm = % / 2 − 100`. Ezen a gépen mérve a 80% átváltva
+−60 dBm lenne, a valódi Rssi viszont −66 dBm, ezért az Rssi az elsődleges.
 
-```
-^\s*(?P<kulcs>[^:]+?)\s+:\s?(?P<ertek>.*?)\s*$
-```
+Egy ponton 5 mintát veszünk 1 másodpercenként, és átlagot és szórást számolunk.
+A `Mero` alaposztálynak két leszármazottja van: a `ValodiMero` a netsh-t
+használja, a `SzimulaltMero` a demóban a modellből számol, zajjal.
 
-A kulcsban nincs kettőspont, az értékben lehet (a BSSID-ben is van). A
-fejlécsorra (`There is 1 interface on the system:`) nem illeszkedik, mert ott
-nincs szóköz a kettőspont előtt.
-
-A jelerősség forrása sorrendben:
-
-1. az `Rssi` sor (pontos dBm);
-2. ha az nincs (régebbi Windows), a `wlanapi.dll` értéke az aktuális BSSID-re;
-3. végső esetben a százalékos `Signal` sor átváltva: `dBm = % / 2 − 100`.
-
-Hogy miért kell ez a sorrend, azt egy mérés mutatja meg ezen a gépen: a `Signal`
-80% volt, ami átváltva −60 dBm, a tényleges `Rssi` viszont −66 dBm.
-
-**Hibatűrés:** saját `MeresiHiba` kivétel jelzi, ha nincs wifi-adapter, ha az
-adapter nincs csatlakozva, ha a parancs nem fut, vagy ha időtúllépés történt.
-
-**Kódolás:** az újabb Windows UTF-8-ban ír, a régebbi a konzol kódlapján
-(magyar gépen cp852). Ezért előbb UTF-8-at próbálunk, ha az nem sikerül, a
-konzol kódlapját.
-
-### 3.2 Mérés egy ponton
-
-Egy ponton 5 mintát veszünk 1 másodpercenként, ezekből átlagot és szórást
-számolunk.
-
-- **Leállítás:** a minták közötti várakozás `threading.Event.wait()`, ezért a
-  felület Leállítás gombja azonnal hat (a `time.sleep` nem szakítható meg).
-- **Roaming:** ha a gép mérés közben átkapcsol egy másik hozzáférési pontra,
-  csak a leggyakoribb BSSID mintáit átlagoljuk (`collections.Counter`), különben
-  két router jele keveredne.
-- **Hibás minták:** egy-egy sikertelen minta nem rontja el a mérést; csak akkor
-  jelzünk hibát, ha egy minta sem sikerült.
-
-### 3.3 Hőtérkép (`interpolacio.py`)
-
-Csak néhány tucat pontban mérünk, a térképhez viszont minden rácspontra
-(a hosszabb oldal mentén 120 cella) kell érték. Négy módszer választható:
-
-**IDW (inverz távolsággal súlyozás)**, saját numpy-megvalósítás:
+### 3.2 A terjedési modell (`modell.py`)
 
 ```
-z(c) = Σ wᵢ · zᵢ / Σ wᵢ,   wᵢ = 1 / dᵢ²
-```
-
-A közelebbi mérés többet számít; a kétszer olyan messze lévő negyed akkora
-súlyt kap. Az összes rácspont és mérési pont távolságát egyetlen (M × N)
-mátrixban, broadcastinggal számoljuk. A mérési pontban pontosan a mért értéket
-adja vissza.
-
-**Lineáris**: `scipy.interpolate.griddata`. A pontokat háromszögekre bontja
-(Delaunay), és minden háromszögön belül síklappal becsül. A mért pontok burkán
-kívül a legközelebbi mérést használja. Ha a háromszögelés nem lehetséges
-(3-nál kevesebb pont, vagy mind egy egyenesen), IDW-re vált.
-
-**Fizikai modell**: a 3.5 szerinti terjedési modell becslése minden rácspontra.
-
-**Hibrid**: modell + a modell hibáinak (maradékainak) IDW-je. A modell adja a
-fizikát, például a falak „árnyékát”, az IDW pedig a helyi eltéréseket javítja. A
-mérési pontokban pontosan a mért értéket kapjuk.
-
-Mindig dBm-ben interpolálunk, mert a jel a távolsággal logaritmikusan
-gyengül, így a dBm-skálán a változás közel egyenletes. Az épületen kívüli
-cellák NaN értéket kapnak, ezeket a matplotlib átlátszónak rajzolja.
-
-### 3.4 Gyenge zónák
-
-A küszöb alatti cellákból a `scipy.ndimage.label` összefüggő régiókat képez
-(az élben szomszédos cellák egy régióba kerülnek, mint a festőprogramok
-kitöltő vödrénél). Minden zónához kiszámoljuk a területet, a középpontot, a
-leggyengébb jelet és az érintett szobákat, terület szerint csökkenő sorrendben.
-A 0,5 m²-nél kisebb zónákat elhagyjuk, mert azok inkább interpolációs zajok.
-
-### 3.5 Terjedési modell (`modell.py`)
-
-A log-distance útcsillapítási modellt falcsillapítással egészítettük ki:
-
-```
-RSSI(d, k) = A − 10 · n · log10(d) − L · k
+jel(d, k) = A − 10 · n · log10(d) − L · k
 ```
 
 | Jel | Jelentés | Megengedett tartomány |
 |---|---|---|
-| A | a jelszint 1 m-re a routertől (dBm) | −90 … 0 |
-| n | útcsillapítási kitevő (szabad térben 2, épületben 2–4) | 1,5 … 6 |
+| A | a jel 1 méterre a routertől (dBm) | −90 … 0 |
+| n | milyen gyorsan gyengül a jel a távolsággal | 1,5 … 6 |
 | L | egy fal csillapítása (dB) | 0 … 20 |
 | d | távolság a routertől (m), legalább 0,5 | |
-| k | a router és a pont közötti falak száma | |
+| k | a közbeeső falak száma | |
 
-**Illesztés ismert routerhelynél.** A modell az A, n, L paraméterekben
-lineáris, ezért a mérésekből egy `X · β ≈ y` egyenletrendszer lesz: X sorai
-`[1, −10·log10(d), −k]`, β = (A, n, L), y a mért dBm. A
-`scipy.optimize.lsq_linear` a `‖X·β − y‖²` minimumát keresi úgy, hogy β a
-fenti tartományban maradjon. Korlát nélkül kevés vagy rosszul elhelyezett
-pontnál fizikailag értelmetlen eredmény jöhetne ki, például negatív
-falcsillapítás. Ha egyik mérés sem lát falon át, L nem becsülhető; ilyenkor
-5 dB-re rögzítjük (tipikus belső fal), és csak A-t és n-t illesztjük.
+**Betanítás.** Minden mérés egy egyenlet: `mért jel = A·1 + n·(−10·log10 d) + L·(−k)`.
+Ezt mátrixosan írjuk: `y ≈ X · [A, n, L]`. A `lsq_linear` azt az [A, n, L]-t keresi
+meg, amelynél a hibák négyzetösszege a legkisebb, és közben a fenti tartományban
+tartja őket; korlát nélkül kevés pontnál értelmetlen eredmény jöhetne ki (pl.
+negatív falcsillapítás). Ha egyik mérés sem lát falon át, L-t 5 dB-re állítjuk.
 
 **Falszámlálás** (`alaprajz.py`). A falakat a szobák éleiből számoljuk; az egy
-egyenesre eső, átfedő éleket intervallum-összevonással egy fallá vonjuk, így
-két szomszédos szoba közös fala egyszer számít. Két szakasz akkor metszi
-egymást, ha mindkettő végpontjai a másik egyenesének két különböző oldalán
-vannak, vagyis a vektoriális szorzatok előjele ellentétes. A számítás
-broadcastinggal minden (router, pont, fal) hármasra egyszerre fut. Nagy
-alaprajzon ez sok memória lenne, ezért legfeljebb 2 millió elemes darabokban
-számolunk.
+vonalra eső, átfedő éleket egy fallá vonjuk össze, hogy két szoba közös fala
+egyszer számítson. Két szakasz akkor metszi egymást, ha mindkettő végpontjai a
+másik egyenesének két különböző oldalán vannak (a vektoriális szorzatok előjele
+ellentétes).
 
-**Ismeretlen routerhely becslése.** Ha a felhasználó nem jelöli be a routert,
-rácskereséssel becsüljük meg:
+**Routerhely becslése.** Ha nincs megadva a router helye: minden 1 méteres
+rácsponton betanítjuk a modellt, és az a hely nyer, ahol a legkisebb a hiba.
 
-1. Durva keresés 1 m-es rácson: minden jelölt helyre illesztünk, és az nyer, ahol
-   a legkisebb a hibák négyzetösszege.
-2. Finom keresés a legjobb hely körül ±1 m-en, 0,2 m-es lépéssel.
-3. Végső illesztés a nyertes helyen az `lsq_linear`-rel.
+**Routerjavaslat.** A betanított A, n, L értékekkel minden jelölt helyre kiszámoljuk
+a jelet az épület fél méteres rácspontjain, és az a hely nyer, ahol a legtöbb pont
+éri el a küszöböt. A jelöltek legalább 0,3 m-re vannak a falaktól (egy pontosan
+falon álló router „nem menne át” azon a falon, és ez torzítaná az eredményt).
 
-A több száz jelöltet nem egyenként oldjuk meg: a normálegyenleteket
-`(XᵀX)·β = Xᵀy` egyetlen kötegben oldjuk meg (`np.linalg.solve` egy (K, 3, 3)-as
-tömbön). A kis `1e−6 · I` tag akkor is megoldhatóvá teszi, ha X egyik oszlopa
-csupa nulla (például nincs fal). Ehhez legalább 6 mérés kell, mert a helynek
-is van két ismeretlenje.
+### 3.3 Hőtérkép (`terkep.py`)
 
-### 3.6 Router-elhelyezés
+**IDW:** `becslés = Σ (súly · mért érték) / Σ súly`, ahol `súly = 1 / távolság²`.
+A közelebbi mérés többet számít. A program minden mérési pontra egyszer végigmegy,
+és a súlyokat a rács összes cellájára egyszerre (numpy) adja hozzá.
 
-A cél: a terület minél nagyobb részén legyen a jel a küszöb (alapból −67 dBm)
-felett.
+**Fizikai modell:** a betanított modell becslése minden cellára; a falak „árnyéka”
+is látszik rajta.
 
-1. Jelölt routerhelyek 1 m-es rácson, értékelő pontok 0,5 m-es rácson, mindkettő
-   az épületen belül.
-2. Az illesztett modellel kiszámoljuk a jelet minden jelöltre minden értékelő
-   pontban: ez egy S (jelöltek × pontok) mátrix.
-3. **Mohó algoritmus:** minden lépésben azt a jelöltet vesszük hozzá, amelyikkel
-   a legtöbb pont kerül a küszöb fölé. Egy pontban a legerősebb router jele
-   számít, egyenlőségnél a nagyobb átlagjel dönt.
-4. **Cserés javítás:** minden lépés után minden routert újra elhelyezünk a
-   többihez képest, amíg van javulás.
+A **lefedettség** a küszöb (alapból −67 dBm) feletti cellák aránya, a **gyenge
+szobák** azok, ahol a becsült átlagjel a küszöb alatt van.
 
-Egy routernél ez minden jelölt kipróbálása, tehát a rácson a legjobb
-megoldás. Több routernél ez egy maximális lefedési feladat: erre a mohó
-módszer bizonyítottan eléri az optimum legalább (1 − 1/e) ≈ 63%-át, a cserék
-pedig csak javíthatnak rajta. A minden routerpárt kipróbáló keresésnél
-nagyságrendekkel gyorsabb.
-
-### 3.7 Csatornaelemzés (`csatorna.py`)
-
-Minden lehetséges csatornára kiszámoljuk, mekkora zavaró teljesítmény éri:
+### 3.4 Csatornaelemzés (`csatorna.py`)
 
 ```
 zavar(c) = Σ átfedés(c, cᵢ) · 10^(dBmᵢ / 10)      [mW]
 ```
 
 mW-ban kell összegezni, mert a dBm logaritmikus: két −70 dBm-es jel együtt
-−67 dBm, nem −140.
+−67 dBm. 2,4 GHz-en a csatornák 5 MHz-re vannak egymástól, de 20 MHz szélesek,
+ezért `átfedés = max(0, 1 − |különbség MHz-ben| / 20)`; az ajánlás az 1, 6, 11
+közül a legkevésbé zavart. 5 GHz-en csak az azonos csatorna zavar. A saját
+hálózat nem számít.
 
-- **2,4 GHz:** a középfrekvencia `f = 2407 + 5·n` MHz, a csatornák 20 MHz
-  szélesek, ezért `átfedés = max(0, 1 − |Δf| / 20)`. Az 1 és a 2 között 0,75 az
-  átfedés, az 1 és a 6 között 0. Jelöltek: 1–13 (Európa).
-- **5 GHz:** a 20 MHz-es csatornák nem fedik át egymást, de a szomszéd
-  sávszélességét nem ismerjük. Ezért becslést használunk: azonos csatorna 1,
-  azonos 40 MHz-es blokk 0,5, azonos 80 MHz-es blokk 0,25. Jelöltek: az összes
-  európai csatorna (36–64, 100–140), a szabadok is.
-- **Saját hálózat:** kizárjuk, mert nem zavarja önmagát.
-- **Egy rádió több hálózatnévvel:** egy router gyakran több SSID-t sugároz
-  ugyanazon a rádión (ezen a gépen mérve: `eduroam` és `wifi@sztaki`); ezek
-  BSSID-je csak az első bájtban tér el. Ezeket egy zavarforrásnak vesszük.
-- **Ajánlás, 3 dB-es szabály:** 2,4 GHz-en az 1, 6, 11 az előnyös (a köztes
-  csatorna két sávot is zavar), 5 GHz-en a nem DFS-es. Másikat csak akkor
-  ajánlunk, ha azon legalább 3 dB-lel kisebb, vagyis legfeljebb feleakkora a zavar.
+### 3.5 Felület (`gui.py`)
 
-### 3.8 A felület (`gui/`)
+Egy customtkinter ablak négy füllel, beágyazott matplotlib rajzokkal. A mérés
+háttérszálon fut; az eredményt egy `queue` sorba teszi, amit a főablak 100 ms-onként
+kiolvas (a tkinter csak a saját szálából hívható). A színskála piros (gyenge) –
+szürke (küszöb) – kék (erős), és a küszöb határát szaggatott vonal jelöli.
 
-- **Háttérszálak:** a tkinter csak a saját szálából hívható. A mérés és a
-  routertervezés háttérszálon fut, az eredmény egy `queue.Queue` sorba kerül,
-  amit a főszál 50 ms-onként kiolvas.
-- **Elavult eredmények:** ha a tervezés közben a felhasználó módosít valamit,
-  egy sorszám (`terv_valtozat`) alapján eldobjuk a régi eredményt.
-- **Gyors frissítés:** a hőtérkép a főszálon azonnal elkészül, a lassabb
-  tervezés utána érkezik. A küszöbcsúszkánál 200 ms nyugalom után számolunk
-  újra.
-- **Színskála:** kétpólusú, a semleges közép a küszöb. Felette kék (jó),
-  alatta piros (gyenge), így egyből látszik, hol rossz a jel. A
-  szivárványos és a piros–zöld skálát elkerültük, mert színtévesztéssel nem
-  olvasható. A küszöb határát szaggatott vonal is jelöli, így szín nélkül is
-  látszik.
+## 4. Tesztelés és eredmények
 
-## 4. Tesztelés
+20 unittest (`tesztek` mappa): netsh-feldolgozás valódi, rögzített kimeneten,
+falszámlálás, modellbetanítás, routerhely-becslés, routerjavaslat, IDW,
+csatornaelemzés, mentés. A felületet rejtett ablakkal végigpróbáltam, a valódi
+mérés ezen a gépen kb. 5 s alatt lefut.
 
-75 unittest, külső csomag nélkül:
-
-| Fájl | Mit ellenőriz |
-|---|---|
-| `test_meres.py` | netsh-feldolgozás valódi, rögzített kimeneten (24 hozzáférési pont, rejtett és ékezetes nevű hálózat), hibák, kódolás, roaming, leállítás |
-| `test_interpolacio.py` | IDW és lineáris pontosság (a síkot pontosan visszaadja), épületen kívüli cellák, gyenge zónák |
-| `test_modell.py` | a modell ismert paraméterekből előállított méréseken visszakapja A-t, n-t, L-t; routerhely-becslés; elhelyezés (folyosón két router a két végre kerül) |
-| `test_csatorna.py` | átfedések, mW-összegzés (két −70 dBm = −67 dBm), saját hálózat kizárása, ajánlási szabály |
-| `test_elemzes.py` | demók, teljes elemzés, a javasolt hely nincs falon, riport tizedesvesszővel |
-| `test_adatok.py` | falszámlálás, projekt- és CSV-mentés oda-vissza, hibás fájlok |
-
-A felületet egy fejlesztői szkript rejtett ablakkal végigpróbálta: mérés,
-leállítás, routerjelölés, módszer- és küszöbváltás, mentés, megnyitás, export.
-A valódi mérés a felületről ezen a gépen működik: egy pont kb. 5 s, a
-hálózatkeresés kb. 3 s.
-
-### Eredmények a demókon
-
-A demók mérései ismert „igazi” modellből készültek 2 dB-es zajjal, így
-ellenőrizhető, hogy az algoritmusok visszakapják-e a helyes választ.
+A demók mérései ismert „igazi” modellből készültek 2 dB-es zajjal:
 
 | | Lakás | Oktatási szint |
 |---|---|---|
-| Mérési pontok | 35 | 49 |
-| Igazi n / L | 2,8 / 6,0 dB | 3,0 / 5,0 dB |
-| Illesztett n / L (ismert routerhely) | 2,76 / 6,11 dB | 2,86 / 5,25 dB |
-| Illesztési hiba | ±0,7 dB | ±0,7 dB |
-| Becsült routerhely hibája | 0,14 m | 0,22 m |
-| Lefedettség a mostani routerrel | 59% | 22% |
-| Javasolt hellyel: 1 / 2 / 3 router | 85% / 100% / 100% | 32% / 60% / 79% |
+| Mérési pontok | 23 | 46 |
+| Igazi / betanított n | 2,8 / 2,79 | 3,0 / 3,04 |
+| Igazi / betanított L | 6,0 / 5,76 dB | 5,0 / 5,09 dB |
+| A modell hibája | ±0,7 dB | ±0,7 dB |
+| Becsült routerhely hibája | 0,71 m | 0,50 m |
+| Lefedettség most → a javasolt hellyel | 57% → 85% | 22% → 33% |
+| A hőtérkép átlagos hibája: IDW / modell | 2,95 / 0,27 dB | 3,18 / 0,26 dB |
 
-A hőtérkép átlagos hibája az igazi modellhez képest:
+A modell itt azért ilyen pontos, mert a szimulált mérések is ugyanabból a
+modellből készültek; valódi épületben a különbség kisebb lesz. A becsült
+routerhely hibája az 1 méteres keresőrács miatt van.
 
-| Módszer | Lakás | Oktatási szint |
-|---|---|---|
-| IDW | 2,73 dB | 3,29 dB |
-| Lineáris | 1,85 dB | 2,37 dB |
-| Fizikai modell | 0,18 dB | 0,21 dB |
-| Hibrid | 0,34 dB | 0,33 dB |
+## 5. Korlátok
 
-Fontos: a modell itt azért ilyen pontos, mert a szimulált mérések is ugyanebből
-a modellből készültek. Valódi épületben a különbség kisebb lesz, mert a
-valóság nem pontosan követi a modellt. Ezért alapértelmezés a **hibrid**: a
-modell adja a falak hatását, és a mérési pontokban mindig a mért értéket mutatja.
+- A netsh feldolgozása csak angol nyelvű Windowson van ellenőrizve.
+- A Windows a jelerősséget csak néhány másodpercenként frissíti, ezért egy
+  ponton a szórás gyakran 0.
+- A modell egyszerűsít: minden fal egyformán csillapít, nincs emelet és bútor.
+- A routerjavaslat egy routerre szól; a router bárhova kerülhet (fürdőszobába is).
 
-## 5. Fejlesztés közben talált hibák
+## 6. Bemutatás menete (kb. 8 perc)
 
-Ezeket a tesztek vagy a képernyőképek mutatták meg, és mindegyik javítva van:
-
-- **Falon álló router.** A falszámlálásban az érintés nem metszés, ezért egy
-  pontosan falon álló jelölt jele „nem ment át” azon a falon, és az elhelyezés
-  mindig falra tette a routert. Javítás: a jelöltek legalább 0,3 m-re vannak a
-  falaktól (pont–szakasz távolság vetítéssel). Ezt teszt is ellenőrzi.
-- **A mohó módszer gyengesége.** Egy 40 m-es folyosón az első router középre
-  került, a második így csak az egyik véget fedte le (76%). A cserés javítás
-  óta mindkét vég le van fedve; ezt a `test_ket_router_folyoson` ellenőrzi.
-- **Csatornajelöltek 5 GHz-en.** Ha csak a foglalt csatornák közül választana,
-  épp egy foglaltat ajánlana. Ezért minden európai csatorna jelölt, a szabadok is.
-- **A netsh kulcsai.** A csatlakozott hálózat BSSID-je a netsh-ban `AP BSSID`
-  néven szerepel, nem `BSSID`-ként; a feldolgozó mindkettőt kezeli.
-
-## 6. Korlátok és továbbfejlesztés
-
-- **A netsh csak angol nyelvű Windows-on van ellenőrizve.** Más nyelvű
-  Windows-on a címkék eltérnek. A `wlanapi.dll` része nyelvfüggetlen;
-  továbbfejlesztésként a csatlakozott hálózat adatai is onnan kérdezhetők le.
-- **A szórás gyakran 0.** A Windows az Rssi értéket csak néhány másodpercenként
-  frissíti, így az 1 másodperces minták sokszor ugyanazt az értéket adják.
-  Hosszabb mintaköz pontosabb szórást adna, de lassabb mérést.
-- **A modell egyszerűsít:** minden fal egyformán csillapít, nincs emelet,
-  bútor, ember. Ezért van a hibrid módszer.
-- **Nincs kizárható szoba.** A javasolt hely például fürdőszobába is eshet,
-  mert a modell csak a lefedettséget nézi.
-- **Több router mérése:** a modell egyetlen routert feltételez, ezért több
-  hozzáférési pontnál csak a leggyakoribb BSSID méréseire illesztünk (a
-  program ezt jelzi).
-- **Kimaradt:** a ping-késleltetés mérése.
-
-## 7. Bemutatás menete (kb. 8 perc)
-
-1. **Indítás** (`python main.py`): a lakás demó betöltődik. Röviden: mit
-   jelentenek a színek, a pontok és a router jele.
-2. **Mérés**: kattintás egy szobára → folyamatjelző → új pont. Rámutatással
-   megmutatható egy pont adata (átlag, szórás, minták száma).
-3. **Valódi mérés**: a *Valódi* mérővel egy pont a terem valódi wifijén.
-4. **Hőtérkép**: a négy módszer váltogatása. Az IDW „foltos”, a modell és a
-   hibrid a falak árnyékát is mutatja. A küszöb csúszkája mozgatja a szaggatott
-   határvonalat és a kulcsszámokat.
-5. **Router-elhelyezés**: 1 → 2 router: a lefedettség 85% → 100%. Az oktatási
-   demón 1 → 3 router: 32% → 79%.
-6. **Csatornák**: a demóban a saját hálózat a zsúfolt 6-os csatornán van; a
-   program a 11-est ajánlja. *Hálózatok keresése* a *Valódi* mérővel: a terem
-   valódi hálózatai.
-7. **Riport**: összefoglaló és mentés.
-8. **Kód**: `modell.py` – az illesztés (`illesztes`) és az elhelyezés
-   (`elhelyezes`), utána a tesztek futtatása.
+1. Indítás (`Inditas.bat`), a lakás demó: mit jelentenek a színek.
+2. Mérés kattintással; az egeret egy pont fölé víve látszik az átlag és a szórás.
+3. Valódi mérés a *Valódi* mérővel, a terem wifijén.
+4. Hőtérkép: *Fizikai modell* és *IDW* váltása, a küszöb csúszkája.
+5. *Routerjavaslat*: a lakásban 57% → 85%.
+6. Csatornák: a saját hálózat a zsúfolt 6-oson van, a program a 11-est ajánlja.
+7. Riport és mentés.
+8. Kód: `modell.py` (`illesztes`, `routerjavaslat`), utána a tesztek futtatása.
 
 ### Várható kérdések
 
-- *Miért dBm-ben interpolálunk, és miért mW-ban összegzünk?* A jel a
-  távolsággal logaritmikusan gyengül, ezért a dBm-skálán egyenletesebb a
-  változás. Teljesítményeket viszont csak lineáris egységben (mW) lehet
-  összeadni.
+- *Miért mW-ban összegzünk?* A dBm logaritmikus, teljesítményeket csak lineáris
+  egységben lehet összeadni.
 - *Miért korlátos a legkisebb négyzetek módszere?* Mert kevés pontnál a szabad
-  megoldás fizikailag értelmetlen lehet, például negatív falcsillapítás.
-- *Miért mohó az elhelyezés, és mennyire jó?* A pontos megoldás minden
-  routerkombinációt kipróbálna, ez routerenként sokszorozódik. A mohó
-  módszerre bizonyított, hogy legalább az optimum 63%-át eléri, a gyakorlatban
-  a cserés javítással ennél sokkal közelebb jut.
-- *Mi van, ha nincs wifi?* A szimulált mérővel minden funkció működik; a
-  valódi mérő hibája a felületen üzenetként jelenik meg, nem omlik össze.
+  megoldás fizikailag értelmetlen lehet (pl. negatív falcsillapítás).
+- *Mi történik, ha rossz helyre jelölöm a routert?* A modell hibája megnő, és a
+  program figyelmeztet („a modell gyengén illeszkedik”).
+- *Mi van, ha nincs wifi?* A szimulált mérővel minden működik; a valódi mérő hibája
+  üzenetként jelenik meg.
+
+## 7. Függvények modulonként
+
+Minden függvény elején a kódban is ott van egy rövid leírás (docstring); ez a
+fejezet ugyanezt foglalja össze, a bemutatóhoz.
+
+### `alaprajz.py` – szobák és falak
+
+| Függvény | Mit csinál |
+|---|---|
+| `Szoba.benne_van(px, py)` | igaz, ha a pont a szobában van |
+| `Alaprajz.szoba_neve(x, y)` | a szoba neve, amelyben a pont van (vagy `None`) |
+| `Alaprajz.falak_szama(rx, ry, px, py)` | hány falat metsz a routert és a pontot összekötő szakasz; sok pontra egyszerre is |
+| `Alaprajz.falhoz_kozel(x, y)` | igaz, ha a pont 0,3 m-nél közelebb van egy falhoz |
+| `Alaprajz.szotar()` | az alaprajz szótárként, a mentéshez |
+| `oldal(a, b, p)` | vektoriális szorzat: a P pont az A→B egyenes melyik oldalán van |
+| `szakaszok_metszik(p1, p2, q1, q2)` | metszi-e egymást két szakasz |
+| `pont_szakasz_tavolsag(p, a, b)` | egy pont távolsága egy szakasztól |
+| `falak_szobakbol(szobak)` | a falak listája a szobák széleiből |
+| `osszevonas(szakaszok)` | az átfedő szakaszok összevonása (közös fal egyszer számít) |
+| `alaprajz_szotarbol(adat)`, `alaprajz_betoltese(fajlnev)` | alaprajz betöltése JSON-ból, ellenőrzéssel |
+
+### `adatok.py` – adatszerkezetek és mentés
+
+| Függvény / osztály | Mit csinál |
+|---|---|
+| `MeresiPont`, `Halozat`, `Projekt` | egy mérés, egy környező hálózat, egy teljes felmérés adatai |
+| `projekt_mentese(projekt, fajlnev)` | a projekt mentése JSON-ba |
+| `projekt_betoltese(fajlnev)` | projekt betöltése JSON-ból; hiba esetén `AdatHiba` |
+| `pontok_csv_be(pontok, fajlnev)` | a mérési pontok kiírása CSV-be |
+
+### `meres.py` – mérés
+
+| Függvény / osztály | Mit csinál |
+|---|---|
+| `szazalekbol_dbm(szazalek)` | Windows-százalék → dBm (`% / 2 − 100`) |
+| `dbm_bol_mw(dbm)`, `mw_bol_dbm(mw)` | átváltás dBm és milliwatt között |
+| `minosites(dbm)` | szöveges minősítés: kiváló, jó, megfelelő, gyenge, nagyon gyenge |
+| `netsh_futtatasa(*parameterek)` | lefuttatja a `netsh wlan …` parancsot, visszaadja a kimenetet |
+| `kulcs_ertek(sor)` | egy „Kulcs : érték” sor szétvágása |
+| `kapcsolat_adatai(szoveg)` | a csatlakozott hálózat neve és jele dBm-ben |
+| `halozatok_kimenetbol(szoveg)` | a látható hálózatok listája |
+| `Mero.pont_merese(x, y)` | 5 minta, átlag és szórás egy ponton (közös a két mérőnek) |
+| `ValodiMero` | valódi mérés a netsh paranccsal |
+| `SzimulaltMero` | szimulált mérés a demóhoz: a modell jele plusz véletlen zaj |
+
+### `modell.py` – terjedési modell és routerhely
+
+| Függvény | Mit csinál |
+|---|---|
+| `Modell.jel(x, y)` | a modell szerinti jel egy pontban (vagy sok pontban) |
+| `illesztes(alaprajz, pontok, router)` | az A, n, L betanítása a mérésekből (korlátos legkisebb négyzetek) |
+| `jelolt_helyek(alaprajz, lepes)` | lehetséges routerhelyek rácson, falaktól távol |
+| `router_becslese(alaprajz, pontok)` | ismeretlen routerhely: minden jelöltre betanítás, a legkisebb hibájú nyer |
+| `routerjavaslat(modell, kuszob_dbm)` | az a hely, ahol a legnagyobb terület éri el a küszöböt |
+| `racspontok(alaprajz, lepes)` | az épületen belüli rácspontok |
+
+### `terkep.py` – hőtérkép
+
+| Függvény | Mit csinál |
+|---|---|
+| `racs(alaprajz)` | szabályos rács a cellák középpontjaival |
+| `idw(pontok, X, Y)` | inverz távolsággal súlyozott becslés minden cellára |
+| `epuleten_kivul_ures(...)` | az épületen kívüli cellák üresek (NaN) lesznek |
+| `lefedettseg(terkep, kuszob_dbm)` | a küszöb feletti terület aránya |
+| `szobak_atlaga(...)` | szobánként a becsült átlagjel |
+
+### `csatorna.py` – csatornaelemzés
+
+| Függvény | Mit csinál |
+|---|---|
+| `atfedes(c1, c2, sav)` | mennyire fedi át egymást két csatorna (0–1) |
+| `zavar_csatornankent(halozatok, sav, sajat_ssid)` | csatornánként a többi hálózat zavara mW-ban |
+| `ajanlott_csatorna(zavar, sav)` | a legkevésbé zavart csatorna (2,4 GHz-en az 1, 6, 11 közül) |
+
+### `demo.py` és `elemzes.py`
+
+| Függvény | Mit csinál |
+|---|---|
+| `demo_projekt(nev)` | bemutató projekt szimulált mérésekkel és a hozzá tartozó mérő |
+| `sajat_halozat(projekt)` | a saját hálózat neve (amelyiken a legtöbb mérés készült) |
+| `modell_betanitasa(projekt)` | a modell betanítása, figyelmeztetéssel, ha rosszul illeszkedik |
+| `elemzes(projekt, modszer, kuszob_dbm)` | minden számítás egyben; szótárat ad vissza |
+| `szam(ertek)` | szám tizedesvesszővel |
+| `riport(projekt, e, javaslat)` | a szöveges összefoglaló |
+
+### `gui.py` és `gui_rajz.py` – felület
+
+| Függvények | Mit csinálnak |
+|---|---|
+| `__init__`, `felso_sav`, `uj_vaszon`, `meres_ful`, `terkep_ful`, `csatorna_ful`, `riport_ful` | az ablak és a négy fül felépítése |
+| `projekt_valtozott`, `frissites` | mindent újraszámol (`elemzes`), és minden fület újrarajzol |
+| `meres_rajz`, `terkep_rajz`, `csatorna_rajz`, `riport_frissites` | a fülek rajzai és szövegei |
+| `kattintas`, `eger_mozgas`, `kuszob_valtozott`, `routerjavaslat`, `utolso_torlese` | a felhasználó műveletei |
+| `aktualis_mero`, `meres_inditasa`, `halozatok_keresese`, `sor_figyelese` | mérés és keresés háttérszálon, az eredmény átvétele a sorból |
+| `projekt_beallitasa`, `demo_betoltese`, `alaprajz_megnyitasa`, `projekt_megnyitasa`, `mentes`, `*_mentese` | projektek és fájlok |
+| `gui_rajz`: `norma`, `uj_rajz`, `alaprajz_rajzolasa`, `pontok_rajzolasa`, `router_rajzolasa`, `szinskala_rajzolasa` | a matplotlib-rajzok közös részei és a színskála |
