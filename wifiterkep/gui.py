@@ -31,6 +31,7 @@ class App(ctk.CTk):
     """A főablak."""
 
     def __init__(self):
+        """Felépíti az ablakot, és betölti a lakás demót."""
         super().__init__()
         ctk.set_appearance_mode("dark")
         self.title("Wi-Fi Térkép")
@@ -81,6 +82,7 @@ class App(ctk.CTk):
         return abra, vaszon
 
     def meres_ful(self, ful):
+        """A Mérés fül: módválasztó, mérőválasztó, alaprajz, alul a pontok adatai."""
         sor = ctk.CTkFrame(ful, fg_color="transparent")
         sor.pack(fill="x", pady=(0, 6))
         self.mod = ctk.CTkSegmentedButton(sor, values=["Mérés", "Router helye"])
@@ -97,6 +99,7 @@ class App(ctk.CTk):
         self.meres_info.pack(fill="x")
 
     def terkep_ful(self, ful):
+        """A Hőtérkép fül: módszerválasztó, küszöbcsúszka, Routerjavaslat gomb, térkép."""
         sor = ctk.CTkFrame(ful, fg_color="transparent")
         sor.pack(fill="x", pady=(0, 6))
         self.modszer = ctk.CTkSegmentedButton(sor, values=["Fizikai modell", "IDW"],
@@ -116,6 +119,7 @@ class App(ctk.CTk):
         self.gyenge_info.pack(fill="x")
 
     def csatorna_ful(self, ful):
+        """A Csatornák fül: sávválasztó, Hálózatok keresése gomb, oszlopdiagram."""
         sor = ctk.CTkFrame(ful, fg_color="transparent")
         sor.pack(fill="x", pady=(0, 6))
         self.sav = ctk.CTkSegmentedButton(sor, values=["2,4 GHz", "5 GHz"], command=lambda _: self.csatorna_rajz())
@@ -127,6 +131,7 @@ class App(ctk.CTk):
         self.csatorna_abra, self.csatorna_vaszon = self.uj_vaszon(ful)
 
     def riport_ful(self, ful):
+        """A Riport fül: mentőgombok és a szöveges összefoglaló."""
         sor = ctk.CTkFrame(ful, fg_color="transparent")
         sor.pack(fill="x", pady=(0, 6))
         ctk.CTkButton(sor, text="Riport mentése (TXT)", command=self.txt_mentese).pack(side="left")
@@ -159,6 +164,7 @@ class App(ctk.CTk):
         self.riport_frissites()
 
     def meres_rajz(self):
+        """A Mérés fül rajza: alaprajz, mérési pontok, router."""
         abra = self.meres_abra
         abra.clear()
         ax = abra.add_subplot()
@@ -174,6 +180,7 @@ class App(ctk.CTk):
         self.meres_vaszon.draw_idle()
 
     def terkep_rajz(self):
+        """A Hőtérkép fül rajza és kulcsszámai: hőtérkép, küszöbvonal, router, javasolt hely."""
         abra = self.terkep_abra
         abra.clear()
         if self.e is None:
@@ -210,6 +217,7 @@ class App(ctk.CTk):
         self.gyenge_info.configure(text=f"Gyenge szobák: {gyenge}" + (f"   ({e['uzenet']})" if e["uzenet"] else ""))
 
     def csatorna_rajz(self):
+        """A Csatornák fül oszlopdiagramja: csatornánként a zavar, az ajánlott kék."""
         abra = self.csatorna_abra
         abra.clear()
         sav = 2.4 if self.sav.get() == "2,4 GHz" else 5.0
@@ -237,6 +245,7 @@ class App(ctk.CTk):
         self.ajanlas_felirat.configure(text=f"Ajánlott csatorna: {ajanlott}")
 
     def riport_frissites(self):
+        """A Riport fül szövegének frissítése."""
         if self.e is None:
             szoveg = "Még nincs mérés."
         else:
@@ -294,6 +303,7 @@ class App(ctk.CTk):
         self.frissites()
 
     def utolso_torlese(self):
+        """Az utoljára mért pont törlése (ha rossz helyre kattintottál)."""
         if self.projekt.pontok:
             self.projekt.pontok.pop()
             self.projekt_valtozott()
@@ -301,11 +311,13 @@ class App(ctk.CTk):
     # ---------- Háttérszálak (mérés, hálózatkeresés) ----------
 
     def aktualis_mero(self):
+        """A kiválasztott mérő: a valódi, vagy a demó szimulált mérője."""
         if self.mero_valaszto.get() == "Valódi":
             return self.valodi_mero
         return self.szimulalt_mero
 
     def meres_inditasa(self, x, y):
+        """Mérés indítása háttérszálon az (x, y) pontban; az eredmény a sorba kerül."""
         mero = self.aktualis_mero()
         if self.fut or mero is None:
             self.uzenet("Most nem lehet mérni (fut egy mérés, vagy nincs szimulált mérő).", hiba=True)
@@ -315,6 +327,7 @@ class App(ctk.CTk):
         varakozas = 1.0 if mero is self.valodi_mero else 0.1
 
         def hatter():
+            """Ez fut a háttérszálon: elvégzi a lassú munkát, és az eredményt a sorba teszi."""
             try:
                 self.sor.put(("pont", mero.pont_merese(x, y, varakozas=varakozas)))
             except MeresiHiba as hiba:
@@ -322,6 +335,7 @@ class App(ctk.CTk):
         threading.Thread(target=hatter, daemon=True).start()
 
     def halozatok_keresese(self):
+        """A környező hálózatok lekérése háttérszálon; az eredmény a sorba kerül."""
         mero = self.aktualis_mero()
         if self.fut or mero is None:
             return
@@ -329,6 +343,7 @@ class App(ctk.CTk):
         self.uzenet("Hálózatok keresése…")
 
         def hatter():
+            """Ez fut a háttérszálon: elvégzi a lassú munkát, és az eredményt a sorba teszi."""
             try:
                 self.sor.put(("halozatok", mero.kornyezo_halozatok()))
             except MeresiHiba as hiba:
@@ -355,6 +370,7 @@ class App(ctk.CTk):
     # ---------- Projektek és fájlok ----------
 
     def projekt_beallitasa(self, projekt, szimulalt_mero, uzenet):
+        """Új projekt beállítása (demó, alaprajz vagy megnyitott fájl után)."""
         self.projekt = projekt
         self.szimulalt_mero = szimulalt_mero
         self.mero_valaszto.set("Szimulált" if szimulalt_mero else "Valódi")
@@ -362,10 +378,12 @@ class App(ctk.CTk):
         self.projekt_valtozott()
 
     def demo_betoltese(self, nev):
+        """Egy demó betöltése a legördülő menüből."""
         projekt, mero = demo_projekt(DEMOK[nev])
         self.projekt_beallitasa(projekt, mero, f"{nev} betöltve, {len(projekt.pontok)} szimulált mérés.")
 
     def alaprajz_megnyitasa(self):
+        """Új, üres projekt egy alaprajzfájlból (JSON)."""
         fajl = filedialog.askopenfilename(title="Alaprajz megnyitása", initialdir=ADAT_MAPPA,
                                           filetypes=[("Alaprajz (JSON)", "*.json")])
         if fajl:
@@ -375,6 +393,7 @@ class App(ctk.CTk):
                 self.uzenet(str(hiba), hiba=True)
 
     def projekt_megnyitasa(self):
+        """Egy elmentett projekt betöltése (JSON)."""
         fajl = filedialog.askopenfilename(title="Projekt megnyitása", filetypes=[("Projekt (JSON)", "*.json")])
         if fajl:
             try:
@@ -395,17 +414,22 @@ class App(ctk.CTk):
                 self.uzenet(f"Nem sikerült menteni: {hiba}", hiba=True)
 
     def projekt_mentese(self):
+        """A projekt mentése JSON-fájlba."""
         self.mentes("Projekt mentése", ".json", lambda fajl: projekt_mentese(self.projekt, fajl))
 
     def txt_mentese(self):
+        """A riport szövegének mentése TXT-fájlba."""
         def iras(fajl):
+            """A riport szövegének kiírása a megadott fájlba."""
             with open(fajl, "w", encoding="utf-8") as f:
                 f.write(self.riport_szoveg.get("1.0", "end"))
         self.mentes("Riport mentése", ".txt", iras)
 
     def png_mentese(self):
+        """A hőtérkép rajzának mentése PNG-képként."""
         self.mentes("Hőtérkép mentése", ".png",
                     lambda fajl: self.terkep_abra.savefig(fajl, dpi=200, facecolor=rajz.HATTER))
 
     def csv_mentese(self):
+        """A mérési pontok mentése CSV-fájlba."""
         self.mentes("Mérések mentése", ".csv", lambda fajl: pontok_csv_be(self.projekt.pontok, fajl))

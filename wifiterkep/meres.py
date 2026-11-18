@@ -170,9 +170,11 @@ class ValodiMero(Mero):
     """Valódi mérés a gép wifi-adapterével, a netsh paranccsal."""
 
     def minta(self, x, y):
+        """Egy minta a netsh paranccsal: (hálózat neve, jel dBm-ben)."""
         return kapcsolat_adatai(netsh_futtatasa("show", "interfaces"))
 
     def kornyezo_halozatok(self):
+        """A látható hálózatok a netsh paranccsal."""
         return halozatok_kimenetbol(netsh_futtatasa("show", "networks", "mode=bssid"))
 
 
@@ -184,6 +186,7 @@ class SzimulaltMero(Mero):
     """
 
     def __init__(self, jel_fuggveny, halozatok, ssid="Demo-WiFi", zaj_db=2.0, mag=42):
+        """jel_fuggveny(x, y) adja a jelet; halozatok: a szimulált környező hálózatok."""
         self.jel_fuggveny = jel_fuggveny
         self.halozatok = halozatok
         self.ssid = ssid
@@ -191,8 +194,10 @@ class SzimulaltMero(Mero):
         self.veletlen = random.Random(mag)    # rögzített mag → mindig ugyanaz a demó
 
     def minta(self, x, y):
+        """Egy szimulált minta: a modell jele plusz véletlen zaj."""
         dbm = float(self.jel_fuggveny(x, y)) + self.veletlen.gauss(0, self.zaj_db)
         return self.ssid, round(max(dbm, ZAJSZINT_DBM))
 
     def kornyezo_halozatok(self):
+        """A demó előre megadott hálózatai."""
         return list(self.halozatok)

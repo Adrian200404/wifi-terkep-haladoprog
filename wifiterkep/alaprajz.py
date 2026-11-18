@@ -42,6 +42,7 @@ class Alaprajz:
     falak: list = field(default_factory=list)
 
     def __post_init__(self):
+        """A dataclass ezt a létrehozás után hívja meg: kiszámolja a falakat."""
         # A falakat egyszer, létrehozáskor számoljuk ki a szobákból.
         self.falak = falak_szobakbol(self.szobak)
 
