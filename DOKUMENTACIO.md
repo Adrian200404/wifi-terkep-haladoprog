@@ -377,7 +377,7 @@ Ez egy **kimerítő keresés**: minden lehetséges helyet kipróbál.
 | Kérés | Hol | Mit kell átírni |
 |---|---|---|
 | A router legyen legalább fél méterre a falaktól | `alaprajz.py`, `MIN_FALTAVOLSAG` | `0.3` → `0.5` |
-| Sűrűbb keresés a routerjavaslatnál | `routerjavaslat()` hívásánál a `lepes` | `1.0` → `0.5` (lassabb, de pontosabb) |
+| Sűrűbb keresés a routerjavaslatnál | 109. sor, a `lepes=1.0` alapérték | `1.0` → `0.5` (lassabb, de pontosabb) |
 | Más alapértelmezett falcsillapítás | 22. sor | `5.0` → pl. `8.0` (vastag betonfal) |
 | A falcsillapítás legfeljebb 10 dB lehessen | 21. sor | `[0, 6, 20]` → `[0, 6, 10]` |
-| Más küszöb a lefedettséghez | `elemzes.py`, `KUSZOB_DBM` | `-67.0` → pl. `-70.0` |
+| Más kezdő küszöb a felületen | `gui.py`, a `self.kuszob.set(-67)` sor és a „Küszöb: -67 dBm” felirat | `-67` → pl. `-70` (futás közben a csúszkával is állítható) |
