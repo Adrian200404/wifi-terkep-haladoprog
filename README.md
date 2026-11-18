@@ -1,3 +1,5 @@
+<p align="center"><img src="wifiterkep/kepek/logo.png" width="128" alt="Wi-Fi Térkép logó"></p>
+
 # Wi-Fi Térkép
 
 Készítette: Dancsák Adrián Attila (RKMQ3A)

@@ -11,12 +11,14 @@ sorba (queue) teszi, a főablak pedig 100 ms-onként kiolvassa.
 """
 import queue
 import threading
-from tkinter import filedialog
+from pathlib import Path
+from tkinter import TclError, filedialog
 
 import customtkinter as ctk
 import numpy as np
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
+from PIL import Image
 
 from . import elemzes, gui_rajz as rajz, modell
 from .adatok import AdatHiba, Projekt, pontok_csv_be, projekt_betoltese, projekt_mentese
@@ -25,6 +27,7 @@ from .demo import ADAT_MAPPA, demo_projekt
 from .meres import MeresiHiba, ValodiMero, minosites, mw_bol_dbm
 
 DEMOK = {"Lakás demó": "lakas", "Oktatási szint demó": "oktatasi"}
+KEPEK = Path(__file__).resolve().parent / "kepek"     # a logó helye
 
 
 class App(ctk.CTk):
@@ -35,6 +38,10 @@ class App(ctk.CTk):
         super().__init__()
         ctk.set_appearance_mode("dark")
         self.title("Wi-Fi Térkép")
+        try:
+            self.iconbitmap(str(KEPEK / "logo.ico"))     # ablakikon (Windowson)
+        except TclError:
+            pass                                         # más rendszeren ikon nélkül fut
         self.geometry("1200x780")
 
         # A program állapota
@@ -67,7 +74,9 @@ class App(ctk.CTk):
         """Demóválasztó és a projektgombok az ablak tetején."""
         sav = ctk.CTkFrame(self, fg_color="transparent")
         sav.pack(fill="x", padx=14, pady=(10, 0))
-        ctk.CTkLabel(sav, text="Wi-Fi Térkép", font=ctk.CTkFont(size=20, weight="bold")).pack(side="left")
+        logo = ctk.CTkImage(Image.open(KEPEK / "logo.png"), size=(34, 34))
+        ctk.CTkLabel(sav, image=logo, text="  Wi-Fi Térkép", compound="left",
+                     font=ctk.CTkFont(size=20, weight="bold")).pack(side="left")
         self.demo_valaszto = ctk.CTkOptionMenu(sav, values=list(DEMOK), command=self.demo_betoltese)
         self.demo_valaszto.pack(side="left", padx=(20, 6))
         ctk.CTkButton(sav, text="Alaprajz megnyitása…", command=self.alaprajz_megnyitasa).pack(side="left", padx=6)
