@@ -66,6 +66,18 @@ def elemzes(projekt, modszer="modell", kuszob_dbm=KUSZOB_DBM):
     return e
 
 
+def proba_router(projekt, e, hely):
+    """„Mi lenne, ha ide tenném?” A betanított modell (A, n, L) egy másik routerhellyel.
+
+    Az épület tulajdonságait (n, L) a mérésekből tanultuk meg, ezért bármely
+    routerhelyre kiszámolható a várható jel. Visszaad: (hőtérkép, lefedettség).
+    """
+    m = e["modell"]
+    proba = modell.Modell(hely, m.a, m.n, m.l, 0.0, projekt.alaprajz)
+    becsles = terkep.epuleten_kivul_ures(projekt.alaprajz, e["X"], e["Y"], proba.jel(e["X"], e["Y"]))
+    return becsles, terkep.lefedettseg(becsles, e["kuszob"])
+
+
 def szam(ertek, tizedes=1):
     """Szám magyar írásmóddal, tizedesvesszővel: szam(-63.25) → "-63,2"."""
     return f"{ertek:.{tizedes}f}".replace(".", ",")

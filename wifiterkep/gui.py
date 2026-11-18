@@ -20,7 +20,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 from PIL import Image
 
-from . import elemzes, gui_rajz as rajz, modell
+from . import demo, elemzes, gui_rajz as rajz, modell
 from .adatok import AdatHiba, Projekt, pontok_csv_be, projekt_betoltese, projekt_mentese
 from .alaprajz import AlaprajzHiba, alaprajz_betoltese
 from .demo import ADAT_MAPPA, demo_projekt
@@ -50,6 +50,8 @@ class App(ctk.CTk):
         self.valodi_mero = ValodiMero()
         self.e = None                       # az utolsó elemzés eredménye (szótár)
         self.javaslat = None                # az utolsó routerjavaslat
+        self.proba = None                   # a próba-router helye (x, y)
+        self.proba_mod = False              # most a térképre kattintva lehet-e próba-routert lerakni
         self.fut = False                    # fut-e éppen mérés vagy keresés
         self.sor = queue.Queue()            # a háttérszálak ide teszik az eredményt
         self.idozito = None                 # a küszöbcsúszka késleltetéséhez
@@ -94,7 +96,7 @@ class App(ctk.CTk):
         """A Mérés fül: módválasztó, mérőválasztó, alaprajz, alul a pontok adatai."""
         sor = ctk.CTkFrame(ful, fg_color="transparent")
         sor.pack(fill="x", pady=(0, 6))
-        self.mod = ctk.CTkSegmentedButton(sor, values=["Mérés", "Router helye"])
+        self.mod = ctk.CTkSegmentedButton(sor, values=["Mérés", "Router valódi helye"])
         self.mod.set("Mérés")
         self.mod.pack(side="left")
         ctk.CTkLabel(sor, text="Mérő:").pack(side="left", padx=(20, 6))
@@ -117,13 +119,20 @@ class App(ctk.CTk):
         self.modszer.pack(side="left")
         self.kuszob_felirat = ctk.CTkLabel(sor, text="Küszöb: -67 dBm", width=120)
         self.kuszob_felirat.pack(side="left", padx=(20, 4))
-        self.kuszob = ctk.CTkSlider(sor, from_=-85, to=-50, number_of_steps=35, command=self.kuszob_valtozott)
+        self.kuszob = ctk.CTkSlider(sor, from_=-85, to=-50, number_of_steps=35, width=160,
+                                    command=self.kuszob_valtozott)
         self.kuszob.set(-67)
         self.kuszob.pack(side="left")
-        ctk.CTkButton(sor, text="Routerjavaslat", command=self.routerjavaslat).pack(side="left", padx=20)
+        ctk.CTkButton(sor, text="Routerjavaslat", width=120, command=self.routerjavaslat).pack(side="left", padx=(16, 10))
+        self.proba_gomb = ctk.CTkButton(sor, text="Próba-router", width=150,
+                                        command=lambda: self.proba_mod_beallitasa(not self.proba_mod))
+        self.proba_gomb.pack(side="left")
+        ctk.CTkButton(sor, text="Próba törlése", width=110, command=self.proba_torlese).pack(side="left", padx=(10, 0))
+        ctk.CTkButton(sor, text="Demó újramérése", width=130, command=self.demo_ujramerese).pack(side="left", padx=(10, 0))
         self.kartyak = ctk.CTkLabel(ful, text="", font=ctk.CTkFont(size=15, weight="bold"), anchor="w")
         self.kartyak.pack(fill="x", pady=(0, 4))
         self.terkep_abra, self.terkep_vaszon = self.uj_vaszon(ful)
+        self.terkep_vaszon.mpl_connect("button_press_event", self.terkep_kattintas)
         self.gyenge_info = ctk.CTkLabel(ful, text="", anchor="w", justify="left", wraplength=1100)
         self.gyenge_info.pack(fill="x")
 
@@ -198,13 +207,17 @@ class App(ctk.CTk):
             self.terkep_vaszon.draw_idle()
             return
         e, alaprajz = self.e, self.projekt.alaprajz
+        # Ha van próba-router (és modell), a térkép az ő becsült jelét mutatja.
+        terkep_kep, proba_lefedettseg = e["terkep"], None
+        if self.proba and e["modell"] is not None:
+            terkep_kep, proba_lefedettseg = elemzes.proba_router(self.projekt, e, self.proba)
         ax = abra.add_subplot()
         rajz.uj_rajz(ax, alaprajz)
-        kep = ax.imshow(e["terkep"], extent=(0, alaprajz.szelesseg_m, alaprajz.magassag_m, 0),
+        kep = ax.imshow(terkep_kep, extent=(0, alaprajz.szelesseg_m, alaprajz.magassag_m, 0),
                         cmap=rajz.SZINSKALA, norm=rajz.norma(e["kuszob"]), interpolation="bilinear")
         # A küszöb határa szaggatott vonallal (így színek nélkül is látszik).
-        if np.nanmin(e["terkep"]) < e["kuszob"] < np.nanmax(e["terkep"]):
-            ax.contour(e["X"], e["Y"], e["terkep"], levels=[e["kuszob"]], colors=rajz.SZOVEG,
+        if np.nanmin(terkep_kep) < e["kuszob"] < np.nanmax(terkep_kep):
+            ax.contour(e["X"], e["Y"], terkep_kep, levels=[e["kuszob"]], colors=rajz.SZOVEG,
                        linewidths=1, linestyles="--")
         rajz.alaprajz_rajzolasa(ax, alaprajz, kitoltve=False)
         rajz.pontok_rajzolasa(ax, self.projekt.pontok, e["kuszob"], meret=20)
@@ -213,7 +226,10 @@ class App(ctk.CTk):
             rajz.router_rajzolasa(ax, e["modell"].router, felirat)
         if self.javaslat:
             rajz.router_rajzolasa(ax, self.javaslat["hely"], "Javasolt hely", javaslat=True)
+        if proba_lefedettseg is not None:
+            rajz.proba_rajzolasa(ax, self.proba)
         rajz.szinskala_rajzolasa(abra, ax, kep, e["kuszob"])
+        self.terkep_ax = ax
         abra.subplots_adjust(left=0.01, right=0.99, top=0.99, bottom=0.08)
         self.terkep_vaszon.draw_idle()
 
@@ -221,9 +237,14 @@ class App(ctk.CTk):
         szoveg = f"Lefedettség: {e['lefedettseg']:.0%}     Átlagjel: {elemzes.szam(e['atlag'])} dBm"
         if self.javaslat:
             szoveg += f"     Javasolt hellyel: {self.javaslat['lefedettseg']:.0%}"
+        if proba_lefedettseg is not None:
+            szoveg += f"     Próba-routerrel: {proba_lefedettseg:.0%}"
         self.kartyak.configure(text=szoveg)
         gyenge = ", ".join(nev for nev, _ in e["gyenge_szobak"]) or "nincs"
-        self.gyenge_info.configure(text=f"Gyenge szobák: {gyenge}" + (f"   ({e['uzenet']})" if e["uzenet"] else ""))
+        info = f"Gyenge szobák: {gyenge}" + (f"   ({e['uzenet']})" if e["uzenet"] else "")
+        if proba_lefedettseg is not None:
+            info = "A térkép a próba-router becsült jelét mutatja (a betanított modellel).   " + info
+        self.gyenge_info.configure(text=info)
 
     def csatorna_rajz(self):
         """A Csatornák fül oszlopdiagramja: csatornánként a zavar, az ajánlott kék."""
@@ -273,9 +294,9 @@ class App(ctk.CTk):
         x, y = round(esemeny.xdata, 2), round(esemeny.ydata, 2)
         if not self.projekt.alaprajz.szoba_neve(x, y):
             return
-        if self.mod.get() == "Router helye":
+        if self.mod.get() == "Router valódi helye":
             self.projekt.router = (x, y)
-            self.uzenet(f"Router helye: ({elemzes.szam(x)}; {elemzes.szam(y)}) m")
+            self.uzenet(f"Router valódi helye: ({elemzes.szam(x)}; {elemzes.szam(y)}) m")
             self.projekt_valtozott()
         else:
             self.meres_inditasa(x, y)
@@ -310,6 +331,48 @@ class App(ctk.CTk):
         self.uzenet(f"Javasolt hely: ({elemzes.szam(self.javaslat['hely'][0])}; "
                     f"{elemzes.szam(self.javaslat['hely'][1])}) m")
         self.frissites()
+
+    def proba_mod_beallitasa(self, be):
+        """A próba-router mód be- vagy kikapcsolása (a gomb felirata és színe is változik)."""
+        self.proba_mod = be
+        alap = ctk.ThemeManager.theme["CTkButton"]["fg_color"]
+        self.proba_gomb.configure(text="Kattints a térképre…" if be else "Próba-router",
+                                  fg_color="#c98a12" if be else alap)
+
+    def terkep_kattintas(self, esemeny):
+        """Próba-router módban a hőtérképre kattintva oda kerül a próba-router."""
+        if not self.proba_mod or self.e is None or esemeny.inaxes is not getattr(self, "terkep_ax", None):
+            return
+        x, y = round(esemeny.xdata, 2), round(esemeny.ydata, 2)
+        if not self.projekt.alaprajz.szoba_neve(x, y):
+            return
+        self.proba_mod_beallitasa(False)
+        if self.e["modell"] is None:
+            self.uzenet("A próba-routerhez modell kell: legalább 3 mérés és a router helye.", hiba=True)
+            return
+        self.proba = (x, y)
+        szoveg = f"Próba-router: ({elemzes.szam(x)}; {elemzes.szam(y)}) m."
+        if self.szimulalt_mero is not None:
+            # A demóban a szimulált router is ide kerül: az új mérések már innen mérnek.
+            demo.router_athelyezese(self.szimulalt_mero, self.proba)
+            szoveg += " A demóban az új mérések már innen mérnek; a régi pontokat a Demó újramérése méri újra."
+        self.uzenet(szoveg)
+        self.frissites()
+
+    def proba_torlese(self):
+        """A próba-router eltávolítása: a térkép újra a mérésekből készül."""
+        self.proba = None
+        self.frissites()
+
+    def demo_ujramerese(self):
+        """A demóban az összes pont újramérése a próba-router helyéről."""
+        if self.szimulalt_mero is None or self.proba is None:
+            self.uzenet("Ez a demóban működik, miután letettél egy próba-routert.", hiba=True)
+            return
+        demo.demo_ujramerese(self.projekt, self.szimulalt_mero)
+        self.proba = None
+        self.uzenet(f"A demó {len(self.projekt.pontok)} pontja újramérve; a router most itt van.")
+        self.projekt_valtozott()
 
     def utolso_torlese(self):
         """Az utoljára mért pont törlése (ha rossz helyre kattintottál)."""
@@ -382,6 +445,8 @@ class App(ctk.CTk):
         """Új projekt beállítása (demó, alaprajz vagy megnyitott fájl után)."""
         self.projekt = projekt
         self.szimulalt_mero = szimulalt_mero
+        self.proba = None
+        self.proba_mod_beallitasa(False)
         self.mero_valaszto.set("Szimulált" if szimulalt_mero else "Valódi")
         self.uzenet(uzenet)
         self.projekt_valtozott()

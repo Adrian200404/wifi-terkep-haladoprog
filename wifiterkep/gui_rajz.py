@@ -102,6 +102,14 @@ def router_rajzolasa(ax, hely, felirat, javaslat=False):
                 bbox={"facecolor": HATTER, "edgecolor": "none", "alpha": 0.75})
 
 
+def proba_rajzolasa(ax, hely):
+    """A próba-router: sárga csillag, „Próba-router” felirattal alatta."""
+    ax.scatter([hely[0]], [hely[1]], marker="*", s=260, color="#f5c542", edgecolors=HATTER, linewidths=1, zorder=7)
+    ax.annotate("Próba-router", hely, xytext=(0, -14), textcoords="offset points", va="center", ha="center",
+                color=SZOVEG, fontsize=9, fontweight="bold", zorder=7,
+                bbox={"facecolor": HATTER, "edgecolor": "none", "alpha": 0.75})
+
+
 def szinskala_rajzolasa(abra, ax, kep, kuszob):
     """Vízszintes színskála a rajz alatt, a küszöb jelölésével."""
     skala = abra.colorbar(kep, ax=ax, orientation="horizontal", fraction=0.035, pad=0.02, shrink=0.6)
