@@ -1,5 +1,5 @@
-"""A Wi-Fi Térkép alkalmazás belépési pontja.  Indítás:  python main.py"""
-from wifiterkep.gui.app import App
+"""A Wi-Fi Térkép indítása.  Futtatás:  python main.py"""
+from wifiterkep.gui import App
 
 if __name__ == "__main__":
     App().mainloop()
