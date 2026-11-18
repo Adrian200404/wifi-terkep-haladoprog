@@ -1,198 +1,179 @@
-"""Alaprajz: szobák téglalapként, a falak a szobák széleiből keletkeznek.
+"""Az alaprajz: a szobák téglalapok, a méretek méterben.
 
-Koordináta-rendszer: méterben, az origó a bal felső sarok, x jobbra, y lefelé
-nő (mint a képeken), így a háttérkép és a hőtérkép ugyanabban a rendszerben van.
-
-A falak száma a terjedési modellhez kell: a jel minden falon áthaladva
-gyengül, ezért megszámoljuk, hány falat metsz a router és a pont közti szakasz.
+Koordináták: az origó a bal felső sarok, az x jobbra, az y lefelé nő
+(ugyanúgy, mint egy képen).
 """
-
 import json
-from collections import defaultdict
-from dataclasses import asdict, dataclass, field
-from pathlib import Path
+import math
+from dataclasses import dataclass, field
 
 import numpy as np
 
-TURES = 1e-6  # lebegőpontos összehasonlítások tűréshatára (méter)
+# A javasolt routerhely legalább ennyire legyen a falaktól (méter).
+MIN_FALTAVOLSAG = 0.3
 
 
-class AlaprajzHiba(Exception):
-    """Hibás, hiányos vagy nem olvasható alaprajz-leírás."""
+class AlaprajzHiba(ValueError):
+    """Hibás vagy hiányos alaprajzfájl."""
 
 
-@dataclass(frozen=True)
+@dataclass
 class Szoba:
-    """Téglalap alakú helyiség; (x, y) a bal felső sarka, minden méretben."""
-
+    """Egy téglalap alakú szoba."""
     nev: str
-    x: float
-    y: float
+    x: float          # a bal felső sarok x koordinátája
+    y: float          # a bal felső sarok y koordinátája
     szelesseg: float
     magassag: float
 
-    def tartalmazza(self, px: float, py: float) -> bool:
-        """Igaz, ha a (px, py) pont a szobán belül vagy a falán van."""
-        return (self.x - TURES <= px <= self.x + self.szelesseg + TURES
-                and self.y - TURES <= py <= self.y + self.magassag + TURES)
-
-    @property
-    def kozeppont(self) -> tuple[float, float]:
-        return (self.x + self.szelesseg / 2, self.y + self.magassag / 2)
+    def benne_van(self, px, py):
+        """Igaz, ha a (px, py) pont a szobában van (a falon is)."""
+        return (self.x <= px <= self.x + self.szelesseg
+                and self.y <= py <= self.y + self.magassag)
 
 
-@dataclass(frozen=True)
-class Fal:
-    """Falszakasz a két végpontjával."""
-
-    x1: float
-    y1: float
-    x2: float
-    y2: float
-
-
-def _intervallumok_osszevonasa(szakaszok: list[tuple[float, float]]) -> list[tuple[float, float]]:
-    """Az átfedő vagy érintkező [kezdet, vég] intervallumokat összevonja.
-
-    Kezdőpont szerint rendezünk, majd balról jobbra haladva mindig az utolsó
-    összevont intervallumot bővítjük, amíg a következő hozzáér.
-    """
-    rendezett = sorted(szakaszok)
-    eredmeny = [list(rendezett[0])]
-    for kezd, veg in rendezett[1:]:
-        if kezd <= eredmeny[-1][1] + TURES:
-            eredmeny[-1][1] = max(eredmeny[-1][1], veg)
-        else:
-            eredmeny.append([kezd, veg])
-    return [(kezd, veg) for kezd, veg in eredmeny]
-
-
-def falak_szobakbol(szobak: list[Szoba]) -> list[Fal]:
-    """A szobák éleiből falakat készít úgy, hogy a közös fal csak egyszer szerepeljen.
-
-    1. Minden szoba négy élét vízszintes vagy függőleges szakaszként felvesszük.
-    2. Az egy egyenesre eső éleket csoportosítjuk (pl. minden y = 4 m-es vízszintes él).
-    3. Csoporton belül az átfedő szakaszokat összevonjuk.
-    Ha ezt nem tennénk, két szomszédos szoba közös fala kétszer számítana.
-    """
-    vizszintes = defaultdict(list)  # y → [(x_kezd, x_vég), ...]
-    fuggoleges = defaultdict(list)  # x → [(y_kezd, y_vég), ...]
-    for s in szobak:
-        x0, y0, x1, y1 = s.x, s.y, s.x + s.szelesseg, s.y + s.magassag
-        vizszintes[round(y0, 3)] += [(x0, x1)]
-        vizszintes[round(y1, 3)] += [(x0, x1)]
-        fuggoleges[round(x0, 3)] += [(y0, y1)]
-        fuggoleges[round(x1, 3)] += [(y0, y1)]
-
-    falak = []
-    for y, szakaszok in vizszintes.items():
-        falak += [Fal(a, y, b, y) for a, b in _intervallumok_osszevonasa(szakaszok)]
-    for x, szakaszok in fuggoleges.items():
-        falak += [Fal(x, a, x, b) for a, b in _intervallumok_osszevonasa(szakaszok)]
-    return falak
-
-
-def _irany(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> np.ndarray:
-    """Vektoriális szorzat: > 0, ha c az a→b egyenestől balra van, < 0, ha jobbra, 0, ha rajta."""
-    return ((b[..., 0] - a[..., 0]) * (c[..., 1] - a[..., 1])
-            - (b[..., 1] - a[..., 1]) * (c[..., 0] - a[..., 0]))
-
-
-@dataclass(eq=False)
+@dataclass
 class Alaprajz:
-    """Egy szint alaprajza: méretek, szobák és a belőlük számolt falak.
-
-    A falak a létrehozáskor készülnek el; ha a szobák változnak, új
-    Alaprajz-objektumot kell létrehozni.
-    """
-
+    """Az épület alaprajza: méretek, szobák és a belőlük számolt falak."""
     nev: str
     szelesseg_m: float
     magassag_m: float
-    szobak: list[Szoba] = field(default_factory=list)
-    hatterkep: str | None = None  # opcionális kép (pl. lefotózott menekülési terv)
-    falak: list[Fal] = field(init=False, repr=False)
+    szobak: list
+    falak: list = field(default_factory=list)
 
     def __post_init__(self):
-        self._ellenoriz()
-        self.falak = falak_szobakbol(self.szobak) if self.szobak else []
-        # A falak (W, 4) alakú tömbben: x1, y1, x2, y2 – ezzel számol a falak_szama.
-        self._fal_tomb = np.array([[f.x1, f.y1, f.x2, f.y2] for f in self.falak],
-                                  dtype=float).reshape(-1, 4)
+        # A falakat egyszer, létrehozáskor számoljuk ki a szobákból.
+        self.falak = falak_szobakbol(self.szobak)
 
-    def _ellenoriz(self):
-        """Ésszerűségi ellenőrzés: pozitív méretek, a szobák az alaprajzon belül."""
-        if self.szelesseg_m <= 0 or self.magassag_m <= 0:
-            raise AlaprajzHiba("Az alaprajz szélessége és magassága legyen pozitív.")
-        for s in self.szobak:
-            if s.szelesseg <= 0 or s.magassag <= 0:
-                raise AlaprajzHiba(f"A(z) „{s.nev}” szoba mérete nem pozitív.")
-            if (s.x < -TURES or s.y < -TURES
-                    or s.x + s.szelesseg > self.szelesseg_m + TURES
-                    or s.y + s.magassag > self.magassag_m + TURES):
-                raise AlaprajzHiba(f"A(z) „{s.nev}” szoba kilóg az alaprajzról.")
-
-    def szoba_neve(self, x: float, y: float) -> str | None:
-        """Annak a szobának a neve, amelyben a pont van (ha egyikben sincs: None)."""
-        for s in self.szobak:
-            if s.tartalmazza(x, y):
-                return s.nev
+    def szoba_neve(self, x, y):
+        """A szoba neve, amelyben a pont van; None, ha egyikben sincs."""
+        for szoba in self.szobak:
+            if szoba.benne_van(x, y):
+                return szoba.nev
         return None
 
-    def falak_szama(self, kezdo, cel) -> np.ndarray:
-        """Hány falat metsz a kezdőpontból a célpontba húzott szakasz.
+    def falak_szama(self, rx, ry, px, py):
+        """Hány falat metsz a routerből (rx, ry) a pontba (px, py) húzott egyenes.
 
-        `kezdo` és `cel` (..., 2) alakú tömbök (x, y párok), és a numpy
-        szabályai szerint kiterjeszthetők: például (N, 1, 2) és (1, M, 2)
-        bemenetre (N, M) alakú eredmény jön, vagyis minden párra egy szám.
-
-        Két szakasz akkor metszi egymást, ha mindkettő végpontjai a másik
-        egyenesének két különböző oldalán vannak (a vektoriális szorzatok
-        előjele ellentétes). Az érintés nem számít metszésnek.
+        A px, py lehet egy szám, vagy numpy tömb is: ekkor minden pontra
+        egyszerre számol. Egy fal akkor számít, ha a két szakasz metszi
+        egymást (lásd szakaszok_metszik).
         """
-        p = np.asarray(kezdo, dtype=float)[..., np.newaxis, :]  # (..., 1, 2)
-        q = np.asarray(cel, dtype=float)[..., np.newaxis, :]
-        a = self._fal_tomb[:, 0:2]  # falak kezdőpontjai, (W, 2)
-        b = self._fal_tomb[:, 2:4]  # falak végpontjai,   (W, 2)
+        px = np.asarray(px, dtype=float)
+        py = np.asarray(py, dtype=float)
+        darab = np.zeros(px.shape, dtype=int)
+        for fal in self.falak:
+            darab += szakaszok_metszik((rx, ry), (px, py), fal[0], fal[1])
+        return darab
 
-        fal_ket_oldalan = _irany(a, b, p) * _irany(a, b, q) < 0
-        szakasz_ket_oldalan = _irany(p, q, a) * _irany(p, q, b) < 0
-        return np.sum(fal_ket_oldalan & szakasz_ket_oldalan, axis=-1)
+    def falhoz_kozel(self, x, y):
+        """Igaz, ha a pont MIN_FALTAVOLSAG-nál közelebb van valamelyik falhoz."""
+        for fal in self.falak:
+            if pont_szakasz_tavolsag((x, y), fal[0], fal[1]) < MIN_FALTAVOLSAG:
+                return True
+        return False
 
-    def szotar(self) -> dict:
-        """JSON-ba írható szótár (a falakat nem mentjük, mert a szobákból számolhatók)."""
+    def szotar(self):
+        """Az alaprajz szótárként, a JSON-mentéshez."""
         return {
             "nev": self.nev,
             "szelesseg_m": self.szelesseg_m,
             "magassag_m": self.magassag_m,
-            "hatterkep": self.hatterkep,
-            "szobak": [asdict(s) for s in self.szobak],
+            "szobak": [vars(s) for s in self.szobak],
         }
 
-    @classmethod
-    def szotarbol(cls, adat: dict) -> "Alaprajz":
-        """Alaprajz létrehozása a szotar() által előállított (vagy kézzel írt) szótárból."""
-        try:
-            szobak = [Szoba(nev=str(s["nev"]), x=float(s["x"]), y=float(s["y"]),
-                            szelesseg=float(s["szelesseg"]), magassag=float(s["magassag"]))
-                      for s in adat.get("szobak", [])]
-            return cls(nev=str(adat.get("nev", "Névtelen alaprajz")),
-                       szelesseg_m=float(adat["szelesseg_m"]),
-                       magassag_m=float(adat["magassag_m"]),
-                       szobak=szobak,
-                       hatterkep=adat.get("hatterkep"))
-        except KeyError as hiba:
-            raise AlaprajzHiba(f"Hiányzó mező az alaprajzban: {hiba}") from hiba
-        except (TypeError, ValueError, AttributeError) as hiba:
-            raise AlaprajzHiba(f"Hibás érték az alaprajzban: {hiba}") from hiba
+
+def oldal(a, b, p):
+    """Melyik oldalán van a P pont az A→B egyenesnek.
+
+    Ez a vektoriális szorzat: pozitív, ha balra, negatív, ha jobbra,
+    nulla, ha pont rajta van. A p lehet numpy tömbök párja is.
+    """
+    return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
 
 
-def alaprajz_betoltese(utvonal: str | Path) -> Alaprajz:
-    """Alaprajz beolvasása JSON-fájlból (pl. az adatok/ mappa mintáiból)."""
+def szakaszok_metszik(p1, p2, q1, q2):
+    """Igaz, ha a P1–P2 és a Q1–Q2 szakasz metszi egymást.
+
+    Akkor metszik, ha a Q végpontjai a P egyenes két különböző oldalán
+    vannak, ÉS a P végpontjai a Q egyenes két különböző oldalán vannak.
+    """
+    q_ket_oldalan = oldal(p1, p2, q1) * oldal(p1, p2, q2) < 0
+    p_ket_oldalan = oldal(q1, q2, p1) * oldal(q1, q2, p2) < 0
+    return q_ket_oldalan & p_ket_oldalan
+
+
+def pont_szakasz_tavolsag(p, a, b):
+    """A P pont távolsága az A–B szakasztól."""
+    ab_x, ab_y = b[0] - a[0], b[1] - a[1]
+    hossz2 = ab_x ** 2 + ab_y ** 2
+    # t: hol van a P vetülete a szakaszon (0 = A, 1 = B); a szakaszon belülre szorítjuk.
+    t = ((p[0] - a[0]) * ab_x + (p[1] - a[1]) * ab_y) / hossz2 if hossz2 > 0 else 0.0
+    t = min(max(t, 0.0), 1.0)
+    return math.hypot(p[0] - (a[0] + t * ab_x), p[1] - (a[1] + t * ab_y))
+
+
+def falak_szobakbol(szobak):
+    """A falak listája ((x1, y1), (x2, y2)) alakban, a szobák széleiből.
+
+    Két szomszédos szoba közös fala kétszer szerepelne (mindkét szobánál),
+    ezért az egy vonalra eső, átfedő éleket egy fallá vonjuk össze.
+    """
+    vizszintes = {}   # y -> az ezen a magasságon lévő élek [(x_kezdet, x_veg), ...]
+    fuggoleges = {}   # x -> az ezen az oszlopon lévő élek [(y_kezdet, y_veg), ...]
+    for s in szobak:
+        for y in (s.y, s.y + s.magassag):
+            vizszintes.setdefault(y, []).append((s.x, s.x + s.szelesseg))
+        for x in (s.x, s.x + s.szelesseg):
+            fuggoleges.setdefault(x, []).append((s.y, s.y + s.magassag))
+
+    falak = []
+    for y, elek in vizszintes.items():
+        for kezdet, veg in osszevonas(elek):
+            falak.append(((kezdet, y), (veg, y)))
+    for x, elek in fuggoleges.items():
+        for kezdet, veg in osszevonas(elek):
+            falak.append(((x, kezdet), (x, veg)))
+    return falak
+
+
+def osszevonas(szakaszok):
+    """Az átfedő vagy összeérő szakaszok összevonása.
+
+    Példa: [(0, 5), (3, 8), (10, 12)] → [(0, 8), (10, 12)]
+    """
+    eredmeny = []
+    for kezdet, veg in sorted(szakaszok):
+        if eredmeny and kezdet <= eredmeny[-1][1]:
+            # Átfed az előzővel: meghosszabbítjuk az előzőt.
+            eredmeny[-1] = (eredmeny[-1][0], max(eredmeny[-1][1], veg))
+        else:
+            eredmeny.append((kezdet, veg))
+    return eredmeny
+
+
+def alaprajz_szotarbol(adat):
+    """Alaprajz egy szótárból (a JSON-fájl tartalmából), ellenőrzéssel."""
     try:
-        adat = json.loads(Path(utvonal).read_text(encoding="utf-8"))
-    except OSError as hiba:
-        raise AlaprajzHiba(f"Az alaprajzfájl nem olvasható: {hiba}") from hiba
-    except json.JSONDecodeError as hiba:
-        raise AlaprajzHiba(f"Az alaprajzfájl nem érvényes JSON: {hiba}") from hiba
-    return Alaprajz.szotarbol(adat)
+        szobak = [Szoba(s["nev"], float(s["x"]), float(s["y"]),
+                        float(s["szelesseg"]), float(s["magassag"])) for s in adat["szobak"]]
+        alaprajz = Alaprajz(adat["nev"], float(adat["szelesseg_m"]), float(adat["magassag_m"]), szobak)
+    except (KeyError, TypeError, ValueError) as hiba:
+        raise AlaprajzHiba(f"Hiányzó vagy hibás adat az alaprajzban: {hiba}")
+    # Minden szoba legyen pozitív méretű, és férjen bele az alaprajzba.
+    for s in szobak:
+        if s.szelesseg <= 0 or s.magassag <= 0:
+            raise AlaprajzHiba(f"A(z) {s.nev} szoba mérete nem pozitív.")
+        if s.x < 0 or s.y < 0 or s.x + s.szelesseg > alaprajz.szelesseg_m or s.y + s.magassag > alaprajz.magassag_m:
+            raise AlaprajzHiba(f"A(z) {s.nev} szoba kilóg az alaprajzból.")
+    return alaprajz
+
+
+def alaprajz_betoltese(fajlnev):
+    """Alaprajz betöltése egy JSON-fájlból."""
+    try:
+        with open(fajlnev, encoding="utf-8") as fajl:
+            adat = json.load(fajl)
+    except (OSError, ValueError) as hiba:
+        raise AlaprajzHiba(f"Az alaprajzfájl nem olvasható: {hiba}")
+    return alaprajz_szotarbol(adat)
