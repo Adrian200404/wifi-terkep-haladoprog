@@ -1,0 +1,9 @@
+demo;modszer;rmse_db;mae_db;r2;lefedettseg_eltalalva
+lakas;atlag;14.07;11.31;-0.093;0.739
+lakas;idw;6.65;5.54;0.755;0.913
+lakas;tavolsag;4.76;3.58;0.875;0.913
+lakas;tobbfalas;0.78;0.55;0.997;0.957
+oktatasi;atlag;11.58;9.04;-0.045;0.783
+oktatasi;idw;6.75;5.16;0.645;0.87
+oktatasi;tavolsag;3.46;2.67;0.907;0.935
+oktatasi;tobbfalas;0.76;0.57;0.995;0.978

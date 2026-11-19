@@ -11,6 +11,7 @@ sorba (queue) teszi, a főablak pedig 100 ms-onként kiolvassa.
 """
 import queue
 import threading
+from statistics import StatisticsError
 from pathlib import Path
 from tkinter import TclError, filedialog
 
@@ -20,7 +21,7 @@ from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 from PIL import Image
 
-from . import demo, elemzes, gui_rajz as rajz, modell
+from . import demo, elemzes, ertekeles, gui_rajz as rajz, modell
 from .adatok import AdatHiba, Projekt, pontok_csv_be, projekt_betoltese, projekt_mentese
 from .alaprajz import AlaprajzHiba, alaprajz_betoltese
 from .demo import ADAT_MAPPA, demo_projekt
@@ -51,6 +52,7 @@ class App(ctk.CTk):
         self.e = None                       # az utolsó elemzés eredménye (szótár)
         self.javaslat = None                # az utolsó routerjavaslat
         self.proba = None                   # a próba-router helye (x, y)
+        self.ml = None                      # a modellek összehasonlítása (gépi tanulás)
         self.proba_mod = False              # most a térképre kattintva lehet-e próba-routert lerakni
         self.fut = False                    # fut-e éppen mérés vagy keresés
         self.sor = queue.Queue()            # a háttérszálak ide teszik az eredményt
@@ -155,6 +157,8 @@ class App(ctk.CTk):
         ctk.CTkButton(sor, text="Riport mentése (TXT)", command=self.txt_mentese).pack(side="left")
         ctk.CTkButton(sor, text="Hőtérkép mentése (PNG)", command=self.png_mentese).pack(side="left", padx=10)
         ctk.CTkButton(sor, text="Mérések mentése (CSV)", command=self.csv_mentese).pack(side="left")
+        ctk.CTkButton(sor, text="Modellek összehasonlítása (ML)", fg_color="#3a4a5c",
+                      command=self.ml_osszehasonlitas).pack(side="left", padx=10)
         self.riport_szoveg = ctk.CTkTextbox(ful, font=ctk.CTkFont(size=15), wrap="word")
         self.riport_szoveg.pack(fill="both", expand=True)
 
@@ -167,6 +171,7 @@ class App(ctk.CTk):
     def projekt_valtozott(self):
         """Új mérés, új routerhely vagy új projekt: a régi javaslat már nem érvényes."""
         self.javaslat = None
+        self.ml = None
         self.frissites()
 
     def frissites(self):
@@ -274,12 +279,25 @@ class App(ctk.CTk):
         self.csatorna_vaszon.draw_idle()
         self.ajanlas_felirat.configure(text=f"Ajánlott csatorna: {ajanlott}")
 
+    def ml_osszehasonlitas(self):
+        """A négy jóslómódszer kiértékelése keresztvalidációval; az eredmény a riport végére kerül."""
+        try:
+            self.ml = ertekeles.osszehasonlitas(self.projekt, self.kuszob.get())
+        except (ValueError, StatisticsError):
+            self.uzenet("Az összehasonlításhoz legalább 6 mérés kell.", hiba=True)
+            return
+        self.riport_frissites()
+        legjobb = min(self.ml, key=lambda e: e["rmse"])
+        self.uzenet(f"Modellek összehasonlítva: a legjobb a {legjobb['nev']}.")
+
     def riport_frissites(self):
         """A Riport fül szövegének frissítése."""
         if self.e is None:
             szoveg = "Még nincs mérés."
         else:
             szoveg = elemzes.riport(self.projekt, self.e, self.javaslat)
+            if self.ml:
+                szoveg += "\n\n" + ertekeles.szoveg(self.ml)
         self.riport_szoveg.configure(state="normal")
         self.riport_szoveg.delete("1.0", "end")
         self.riport_szoveg.insert("1.0", szoveg)
