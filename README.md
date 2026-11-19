@@ -40,11 +40,35 @@ minden kipróbálható.
 2. **Hőtérkép** fül: fizikai modell vagy IDW, állítható küszöb, *Routerjavaslat*,
    *Próba-router* („mi lenne, ha ide tenném?”).
 3. **Csatornák** fül: csatornánkénti zavar és az ajánlott csatorna.
-4. **Riport** fül: szöveges összefoglaló, mentés TXT, PNG és CSV formátumba.
+4. **Riport** fül: szöveges összefoglaló, mentés TXT, PNG és CSV formátumba;
+   *Modellek összehasonlítása (ML)*.
 
 Saját épülethez az *Alaprajz megnyitása* gombbal egy JSON-alaprajzot kell
 betölteni (minta: `adatok/minta_lakas.json`). Az ajtók és az ablakok megadása nem
 kötelező; az ajtónyílásokban a program nem számol falat.
+
+## Gépi tanulás
+
+A terjedési modell betanítása lineáris regresszió (A, n, L; korlátos legkisebb
+négyzetek). A kiértékelés leave-one-out keresztvalidációval négy módszert hasonlít
+össze (átlag, IDW, távolságmodell, többfalas modell) RMSE, MAE, R² és a lefedettség
+eltalálása alapján, és tanulási görbét is készít:
+
+```
+python ml_kiertekeles.py
+```
+
+| Új helyen (RMSE) | Lakás | Oktatási szint |
+|---|---|---|
+| Átlag (alapmodell) | 14,1 dB | 11,6 dB |
+| IDW | 6,7 dB | 6,8 dB |
+| Távolságmodell | 4,8 dB | 3,5 dB |
+| **Többfalas modell** | **0,8 dB** | **0,8 dB** |
+
+![A négy módszer teszthibája](eredmenyek/ml_osszehasonlitas.png)
+
+Az adatok szimuláltak (2 dB zaj); a levezetés és az értelmezés a
+[DOKUMENTACIO.md](DOKUMENTACIO.md) 3.6 fejezetében van.
 
 ## Tesztek
 
@@ -52,13 +76,14 @@ kötelező; az ajtónyílásokban a program nem számol falat.
 python -m unittest discover -s tesztek
 ```
 
-24 teszt. A mérési tesztek a gépen rögzített, valódi `netsh` kimeneten futnak,
+27 teszt. A mérési tesztek a gépen rögzített, valódi `netsh` kimeneten futnak,
 ezért wifi nélkül is lefutnak.
 
 ## Mappaszerkezet
 
 ```
 main.py, Inditas.bat    indítás
+ml_kiertekeles.py       a gépi tanulásos kiértékelés ábrákkal, CSV-vel
 wifiterkep/
   alaprajz.py           szobák, falak, falszámlálás két pont között
   adatok.py             adatszerkezetek, mentés JSON-ba és CSV-be
@@ -68,11 +93,12 @@ wifiterkep/
   csatorna.py           csatornaelemzés
   demo.py               bemutató projektek
   elemzes.py            minden számítás egy helyen, szöveges riport
+  ertekeles.py          gépi tanulás: keresztvalidáció, 4 módszer összehasonlítása
   gui.py, gui_rajz.py   a grafikus felület (customtkinter + matplotlib)
 adatok/                 minta alaprajzok
 tesztek/                unittest tesztek és rögzített netsh kimenetek
 dokumentacio/           a teljes dokumentáció, állapotjelentés, használati útmutató (Word, PDF)
-eredmenyek/             a fontosabb ábrák: alaprajz, hőtérképek (modell, IDW, iskolai szint), csatornák
+eredmenyek/             a fontosabb ábrák: alaprajz, hőtérképek, csatornák, próba-router, ML-eredmények
 DOKUMENTACIO.md         részletes leírás: módszerek, algoritmusok, eredmények
 HASZNALATI_UTMUTATO.md  kezelési útmutató, a képek magyarázata, bemutató-forgatókönyv
 PROJEKT_ALLAPOTA.md     rövid állapotjelentés (mi kész, mi van hátra)

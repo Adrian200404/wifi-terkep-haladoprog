@@ -40,6 +40,7 @@ A munka kis adagokban ment, mindegyik végén működő, tesztelt állapottal:
 | 11. 18. | ajtók, ablakok | tervrajzszerű alaprajz ajtókkal és ablakokkal; képek és magyarázatok a dokumentációba |
 | 11. 18. | megjelenés | kézikönyv-stílusú PDF-ek, saját logó (programablak, dokumentumok) |
 | 11. 18. | próba-router | „mi lenne, ha ide tenném?” funkció, a demóban újraméréssel; a „Router valódi helye” átnevezés |
+| 11. 19. | gépi tanulás | keresztvalidációs kiértékelés, 4 módszer összehasonlítása, levezetés a dokumentációba; bemutató diák |
 
 ### Egyszerűsítés (2026. 11. 18.)
 
@@ -77,6 +78,10 @@ A korábbi beszélgetések kéréseit összefoglalva, a későbbieket szó szeri
   beleírni.”
 - „A programot pontosan hogyan kell használni, arra is írjál egy súgót, aztán
   útmutatót a könnyebb bemutatáshoz.”
+- „Csináld meg a próba-router funkciót is, és ezt is tedd bele a PDF-ekbe.”
+- (A tanári követelmények bemásolása után) „Akkor csináld meg, mi hiányzik: gépi
+  tanulás levezetés, megcsinálás, utána pedig egy nagyon szép, igényes, stílusos
+  prezentációt.”
 
 ## Mit kaptam
 

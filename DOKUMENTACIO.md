@@ -12,6 +12,8 @@ szinten, és hova kellene tenni a routert:
 3. **Elemez**: kiszámolja a lefedettséget és a gyenge szobákat.
 4. **Tervez**: fizikai modellt tanít a mérésekre, és ezzel megkeresi a legjobb routerhelyet.
 5. **Csatornát ajánl** a környező hálózatok alapján.
+6. **Kiértékel (gépi tanulás)**: keresztvalidációval megméri, mennyire pontosan jósol
+   a modell új helyen, és összehasonlítja három egyszerűbb módszerrel.
 
 ## 2. Mit használtam és miért
 
@@ -25,6 +27,7 @@ szinten, és hova kellene tenni a routert:
 | saját kivételek (`MeresiHiba`, `AdatHiba`, `AlaprajzHiba`) | hibakezelés | a felület üzenetet ír, nem omlik össze |
 | `numpy` | a hőtérkép rácsa, sok pont egyszerre | gyors és tömör |
 | `scipy.optimize.lsq_linear` | a modell betanítása | korlátos legkisebb négyzetek egy hívással |
+| `random`, `numpy` | keresztvalidáció, tanulási görbe | a gépi tanulásos kiértékelés, ismételhető sorsolással (`mag`) |
 | `matplotlib` | hőtérkép, oszlopdiagram | beágyazható a tkinter ablakba |
 | `customtkinter` | a felület | a tanult tkinterre épül, modern kinézettel |
 | `threading` + `queue` | mérés a háttérben | a mérés 5 s, közben ne fagyjon le az ablak |
@@ -45,6 +48,7 @@ loss) kiegészítve a falak csillapításával.
 | Hőtérkép | inverz távolsággal súlyozás (IDW, Shepard-módszer) vagy a modell | `terkep.idw()`, `Modell.jel()` |
 | Falszámlálás | szakaszmetszés vektoriális szorzattal | `alaprajz.szakaszok_metszik()` |
 | Csatornaelemzés | átfedéssel súlyozott zavar-összegzés mW-ban | `csatorna.zavar_csatornankent()` |
+| Kiértékelés (gépi tanulás) | leave-one-out keresztvalidáció; RMSE, MAE, R²; 4 módszer összehasonlítása | `ertekeles.osszehasonlitas()` |
 
 ### 3.1 Mérés (`meres.py`)
 
@@ -225,10 +229,128 @@ Az alaprajz tervrajzszerű (a lakás demó a Mérés fülön):
 - A körök a mérések, a színük a mért jel (kék = erős, szürke = a küszöb körül,
   narancs és piros = gyenge); a fehér négyzet a router; alul a színskála.
 
+### 3.6 Gépi tanulás: a modell betanítása és kiértékelése (`ertekeles.py`)
+
+**A probléma.** Felügyelt tanulás, regressziós feladat: a bemenet egy pont helye
+(ebből a routertől mért távolság és a közbeeső falak száma), a kimenet a jelerősség
+dBm-ben. A cél az, hogy a program a **még nem mért** pontokon is jól jósoljon, mert a
+hőtérkép, a routerjavaslat és a próba-router mind ilyen jóslatokra épül.
+
+**Az adatok forrása.** A két demó szimulált mérései: lakás (23 pont) és oktatási
+szint (46 pont). A demó egy ismert „igazi” modellből számolja a jelet, és minden
+mintához 2 dB-es véletlen zajt ad. Valódi mérésnél ugyanezek az adatok a `netsh`
+parancsból jönnek; a kiértékelés a Riport fül gombjával valódi méréseken is lefut.
+
+**Az adatok előkészítése.**
+
+- Pontonként 5 minta átlaga: a zaj így kb. 2/√5 ≈ 0,9 dB-re csökken.
+- Csak az épületen belüli, a falaktól legalább 0,3 m-re lévő pontok.
+- Jellemzők (feature-ök) mérésenként: x₁ = −10·log₁₀(d), ahol d ≥ 0,5 m (a log₁₀(0)
+  elkerülésére), és x₂ = −k, a falak száma szakaszmetszéssel (az ajtónyílás nem fal).
+
+**A modell levezetése.** Minden mérés egy egyenlet:
+
+```
+yᵢ = A·1 + n·x₁ᵢ + L·x₂ᵢ + εᵢ        (εᵢ a mérési hiba)
+```
+
+A modell a távolságban nem lineáris (log₁₀), de a keresett **A, n, L számokban
+lineáris**, ezért ez egy lineáris regresszió. Mátrixosan:
+
+```
+y = X·β + ε,    X i-edik sora: [1, x₁ᵢ, x₂ᵢ],    β = [A, n, L]
+```
+
+A tanítás a hibanégyzetösszeg minimalizálása:
+
+```
+S(β) = Σ (yᵢ − Xᵢ·β)²  =  ‖y − X·β‖²
+```
+
+A minimumban a deriváltak nullák:
+
+```
+∂S/∂β = −2·Xᵀ·(y − X·β) = 0    ⇒    XᵀX·β = Xᵀy    (normálegyenlet)
+                               ⇒    β = (XᵀX)⁻¹·Xᵀy
+```
+
+Vagyis a megoldás egy 3 × 3-as lineáris egyenletrendszer: nem kell iteratív
+(gradiens alapú) tanítás, a megoldás pontos és gyors. Kevés mérésnél viszont a
+szabad megoldás fizikailag értelmetlen lehet (például negatív falcsillapítás), ezért
+a program a **korlátos** változatot használja (`scipy.optimize.lsq_linear`): ugyanazt
+az S(β)-t minimalizálja, de A ∈ [−90; 0] dBm, n ∈ [1,5; 6], L ∈ [0; 20] dB. Ha egyik
+korlát sem aktív, az eredmény ugyanaz, mint a normálegyenleté.
+
+**Az összehasonlított módszerek**, a legegyszerűbbtől:
+
+| Módszer | Paraméterek | Mit tud |
+|---|---|---|
+| Átlag (alapmodell) | 0 (csak az átlag) | mindenhova ugyanazt mondja; ezt kell megverni |
+| IDW (interpoláció) | 0 (nem tanul) | a közeli mérések súlyozott átlaga, nem tud a routerről és a falakról |
+| Távolságmodell | A, n | log-távolságos regresszió falak nélkül |
+| Többfalas modell (Motley–Keenan) | A, n, L | a program modellje: távolság és falak |
+
+**Tanítás és tesztelés.** A tanítási hiba (a `Modell.hiba`, ±0,7 dB) nem mutatja
+meg, hogyan teljesít a modell új helyen, mert azokon a pontokon is tanult. Ezért
+**leave-one-out keresztvalidációt** használok: N pont esetén N kör van, minden körben
+egy pontot kihagyok, a maradék N − 1-en tanítok, és a kihagyottat jósolom. Kevés
+adatnál (23–46 pont) ez a legjobb: minden pont pontosan egyszer teszt, és a tanítás
+mégis szinte minden adatot felhasznál. Egy 80/20-as felosztásnál csak 5–9 tesztpont
+lenne, és az eredmény a sorsolástól függne. A routerhely a megadott hely; ha nincs
+megadva, egyszer becsüljük meg az összes pontból (ez enyhe információszivárgás).
+
+A **tanulási görbe** azt mutatja meg, hány mérés kell: véletlenszerűen kiválasztott
+m pont a tanítóhalmaz, a többi a teszt; méretenként 20 sorsolás átlaga.
+
+**Teljesítménymutatók** (ŷ a jóslat, y a mérés, ȳ a mérések átlaga):
+
+| Mutató | Képlet | Mit jelent |
+|---|---|---|
+| RMSE | √( Σ(ŷ − y)² / N ) | átlagos hiba dB-ben, a nagy hibákat jobban bünteti |
+| MAE | Σ abs(ŷ − y) / N | átlagos abszolút hiba dB-ben |
+| R² | 1 − Σ(ŷ − y)² / Σ(y − ȳ)² | a jel ingadozásának mekkora részét magyarázza a modell (1 = mindet) |
+| Lefedettség eltalálva | arány | hány pontban dönt jól arról, hogy a jel eléri-e a −67 dBm-es küszöböt |
+
+**Eredmények** (`python ml_kiertekeles.py`, az adatok az `eredmenyek/ml_eredmenyek.csv` fájlban):
+
+| Módszer | Lakás RMSE | MAE | R² | Eltalálva | Oktatási RMSE | MAE | R² | Eltalálva |
+|---|---|---|---|---|---|---|---|---|
+| Átlag (alapmodell) | 14,1 dB | 11,3 dB | −0,09 | 74% | 11,6 dB | 9,0 dB | −0,05 | 78% |
+| IDW | 6,7 dB | 5,5 dB | 0,76 | 91% | 6,8 dB | 5,2 dB | 0,65 | 87% |
+| Távolságmodell | 4,8 dB | 3,6 dB | 0,88 | 91% | 3,5 dB | 2,7 dB | 0,91 | 93% |
+| **Többfalas modell** | **0,8 dB** | **0,5 dB** | **0,997** | **96%** | **0,8 dB** | **0,6 dB** | **0,995** | **98%** |
+
+![A négy módszer teszthibája a két demón](eredmenyek/ml_osszehasonlitas.png)
+
+![Jósolt és mért jel: IDW és többfalas modell](eredmenyek/ml_josolt_vs_mert.png)
+
+![Tanulási görbe: hány mérés kell?](eredmenyek/ml_tanulasi_gorbe.png)
+
+**Értelmezés.**
+
+- Az **átlag** R²-e kb. 0: semmit nem magyaráz meg, ez a viszonyítási alap (a kis
+  negatív érték a kihagyás miatt van).
+- Az **IDW** felére csökkenti a hibát, de 6–7 dB-nél megáll: nem tudja, hol a router,
+  és hol vannak a falak, ezért a két mérés közötti falat „elmossa”.
+- A **távolságmodell** már a jel ingadozásának kb. 90%-át megmagyarázza (R² 0,88–0,91):
+  a távolság a legfontosabb tényező. A maradék hibát a falak okozzák.
+- A **többfalas modell** hibája 0,8 dB, ugyanannyi, mint a mérési zaj (≈ 0,9 dB). Ennél
+  jobbat egyetlen módszer sem érhet el, mert a maradék eltérés maga a zaj. A
+  lefedettségről a pontok 96–98%-ában jól dönt; a tévesek mind a küszöb közvetlen
+  közelében vannak.
+- A **tanulási görbe** szerint a többfalas modellnek kb. 8 mérés elég (3 paramétert kell
+  megtanulnia), az IDW-nek 40 ponttal is 6,4 dB a hibája. Gyakorlati tanács: egy
+  lakáshoz 15–20 mérés bőven elég, ha a modellt használjuk.
+- **Őszinte korlát:** a szimulált adatok ugyanabból a modellcsaládból készültek, ezért
+  a többfalas modell itt előnyben van. Valódi épületben (különböző falak, bútor,
+  emberek) a hibája nagyobb lesz, ezt egy valódi méréssorozattal kell ellenőrizni; a
+  Riport fül *Modellek összehasonlítása (ML)* gombja ugyanezt a kiértékelést valódi
+  méréseken is elvégzi.
+
 ## 4. Tesztelés és eredmények
 
-24 unittest (`tesztek` mappa): netsh-feldolgozás valódi, rögzített kimeneten,
-falszámlálás (ajtónyílással is), modellbetanítás, routerhely-becslés, routerjavaslat, IDW,
+27 unittest (`tesztek` mappa): netsh-feldolgozás valódi, rögzített kimeneten,
+falszámlálás (ajtónyílással is), modellbetanítás, a gépi tanulásos kiértékelés, routerhely-becslés, routerjavaslat, IDW,
 csatornaelemzés, mentés. A felületet rejtett ablakkal végigpróbáltam, a valódi
 mérés ezen a gépen kb. 5 s alatt lefut.
 
@@ -266,7 +388,7 @@ routerhely hibája az 1 méteres keresőrács miatt van.
 5. *Routerjavaslat*: a lakásban 62% → 91%.
 6. *Próba-router* a konyhába: a modell 86%-ot jósol; *Demó újramérése* után 87%.
 7. Csatornák: a saját hálózat a zsúfolt 6-oson van, a program a 11-est ajánlja.
-8. Riport és mentés.
+8. Riport: *Modellek összehasonlítása (ML)* – a többfalas modell új helyen ±0,8 dB, az IDW ±6,7 dB.
 9. Kód: `modell.py` (`illesztes`, `routerjavaslat`), utána a tesztek futtatása.
 
 ### Várható kérdések
@@ -277,6 +399,11 @@ routerhely hibája az 1 méteres keresőrács miatt van.
   megoldás fizikailag értelmetlen lehet (pl. negatív falcsillapítás).
 - *Mi történik, ha rossz helyre jelölöm a routert?* A modell hibája megnő, és a
   program figyelmeztet („a modell gyengén illeszkedik”).
+- *Hol van a gépi tanulás?* A modell betanítása lineáris regresszió (normálegyenlet,
+  korlátokkal); a kiértékelés leave-one-out keresztvalidációval, négy módszer
+  összehasonlításával (3.6 fejezet).
+- *Miért nem 80/20-as felosztás?* 23–46 pontnál csak 5–9 tesztpont maradna; a
+  leave-one-out minden pontot egyszer tesztel.
 - *Mi van, ha nincs wifi?* A szimulált mérővel minden működik; a valódi mérő hibája
   üzenetként jelenik meg.
 
@@ -372,6 +499,22 @@ fejezet ugyanezt foglalja össze, a bemutatóhoz.
 | `proba_router(projekt, e, hely)` | „mi lenne, ha ide tenném?”: a betanított modell egy másik routerhellyel; hőtérkép és lefedettség |
 | `riport(projekt, e, javaslat)` | a szöveges összefoglaló |
 
+### `ertekeles.py` – gépi tanulásos kiértékelés
+
+| Függvény | Mit csinál |
+|---|---|
+| `tavolsag(p, router)` | a pont távolsága a routertől (legalább 0,5 m) |
+| `tavolsag_modell(pontok, router)` | lineáris regresszió falak nélkül: A és n |
+| `josol(modszer, tanito, teszt, alaprajz, router)` | a tanító pontokon tanít, a teszt pontokra jósol (4 módszer) |
+| `routerhely(projekt)` | a megadott routerhely, vagy ha nincs, becslés |
+| `kihagyasos_josolas(projekt, modszer)` | leave-one-out keresztvalidáció: minden pont jóslata úgy, hogy azon nem tanult |
+| `mutatok(mert, josolt, kuszob_dbm)` | RMSE, MAE, R², a lefedettség eltalálásának aránya |
+| `osszehasonlitas(projekt, kuszob_dbm)` | mind a négy módszer kiértékelése |
+| `tanulasi_gorbe(projekt, meretek, modszer)` | a teszthiba a tanítópontok számának függvényében |
+| `szoveg(eredmenyek)` | az összehasonlítás szövegesen, a Riport fülhöz |
+
+Az `ml_kiertekeles.py` szkript ezt futtatja le mindkét demóra, és elmenti az ábrákat.
+
 ### `gui.py` és `gui_rajz.py` – felület
 
 | Függvények | Mit csinálnak |
@@ -381,6 +524,7 @@ fejezet ugyanezt foglalja össze, a bemutatóhoz.
 | `projekt_valtozott`, `frissites` | mindent újraszámol (`elemzes`), és minden fület újrarajzol |
 | `meres_rajz`, `terkep_rajz`, `csatorna_rajz`, `riport_frissites` | a fülek rajzai és szövegei |
 | `kattintas`, `eger_mozgas`, `kuszob_valtozott`, `routerjavaslat`, `utolso_torlese` | a felhasználó műveletei |
+| `ml_osszehasonlitas` | a gépi tanulásos összehasonlítás; az eredmény a riport végére kerül |
 | `proba_mod_beallitasa`, `terkep_kattintas`, `proba_torlese`, `demo_ujramerese` | a próba-router: be- és kikapcsolás, lerakás kattintással, törlés, a demó újramérése |
 | `aktualis_mero`, `meres_inditasa`, `halozatok_keresese`, `sor_figyelese` | mérés és keresés háttérszálon, az eredmény átvétele a sorból |
 | `projekt_beallitasa`, `demo_betoltese`, `alaprajz_megnyitasa`, `projekt_megnyitasa`, `mentes`, `projekt_mentese`, `txt_mentese`, `png_mentese`, `csv_mentese` | projektek és fájlok |

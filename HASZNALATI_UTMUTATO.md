@@ -144,6 +144,13 @@ Itt nincs rajz, csak szöveg: a mérési pontok száma, az átlagjel, a lefedett
 modell számai (A, n, L és a hiba), a gyenge szobák, a javasolt routerhely és az
 ajánlott csatornák. Ez menthető TXT-be.
 
+A **Modellek összehasonlítása (ML)** gomb megméri, mennyire pontosan jósol a program
+egy még nem mért helyen: minden mérést egyszer kihagy, a többiből tanul, és a
+kihagyottat megjósolja (leave-one-out keresztvalidáció). Négy módszert hasonlít
+össze, az eredmény a riport végére kerül. A lakás demóban a többfalas modell új
+helyen átlagosan ±0,8 dB-t téved, az IDW ±6,7 dB-t, a mérések átlaga ±14,1 dB-t.
+Legalább 6 mérés kell hozzá; valódi méréseken is működik.
+
 ### Kétféle mérés
 
 | | Szimulált | Valódi |
@@ -202,6 +209,7 @@ a többi oldal magától frissül.
 | Csatornák | Hálózatok keresése | a környező hálózatok lekérése a kiválasztott mérővel |
 | Csatornák | oszlopok | csatornánként a zavar; alacsonyabb = jobb; kék = ajánlott |
 | Riport | TXT / PNG / CSV mentés | a riport, a hőtérkép és a mérések mentése fájlba |
+| Riport | Modellek összehasonlítása (ML) | a négy jóslómódszer kiértékelése keresztvalidációval |
 
 ## Saját épület felmérése valódi méréssel
 
@@ -275,9 +283,9 @@ Előtte készítsd elő:
 | 3:30 | **Routerjavaslat** | „A betanított modellel minden helyet kipróbál: a lakásban 62%-ról 91%-ra javul a lefedettség.” |
 | 3:50 | **Próba-router**, kattints a konyhába; utána **Demó újramérése** | „Megnézhetem, mi lenne, ha ide tenném a routert: a modell szerint 86% lenne. Újramérve 87% jön ki, tehát a modell jól jósol.” |
 | 4:15 | **Csatornák** fül | „A saját hálózat a zsúfolt 6-os csatornán van; a program a 11-est ajánlja.” |
-| 5:00 | **Riport** fül | „Minden egy összefoglalóban, fájlba menthető.” |
+| 5:00 | **Riport** fül, **Modellek összehasonlítása (ML)** | „Minden egy összefoglalóban. A gépi tanulásos kiértékelés: új helyen a modell ±0,8 dB-t téved, az IDW ±6,7 dB-t.” |
 | 5:30 | VS Code: `modell.py`, az `illesztes` és a `routerjavaslat` függvény | „Az alap a Motley–Keenan-féle többfalas modell. Az A, n, L értékét korlátos legkisebb négyzetekkel számolom ki a mérésekből.” |
-| 7:00 | Terminál: `python -m unittest discover -s tesztek` | „24 teszt, a mérési tesztek valódi, rögzített netsh kimeneten futnak.” |
+| 7:00 | Terminál: `python -m unittest discover -s tesztek` | „27 teszt, a mérési tesztek valódi, rögzített netsh kimeneten futnak.” |
 
 A várható kérdésekre a válaszok a `DOKUMENTACIO.md` 6. fejezetében vannak.
 
