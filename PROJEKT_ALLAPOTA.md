@@ -6,7 +6,7 @@ Készítette: Dancsák Adrián Attila (RKMQ3A) · Haladó Programozás, félévi
 
 A program elkészült és működik: a logika, a grafikus felület és a dokumentáció kész,
 27 automatikus teszt fut hiba nélkül. A kódot a bemutathatóság miatt egyszerűsítettük:
-kb. 1500 sor, minden függvény elején rövid leírással. Hátra a valódi épületben végzett
+kb. 1900 sor (a szkriptekkel), minden függvény elején rövid leírással. Hátra a valódi épületben végzett
 mérés és a bemutató begyakorlása van.
 
 A téma a Projektötletek 29. pontja: Windowsos asztali alkalmazás, amely alaprajzon méri
@@ -14,7 +14,7 @@ A téma a Projektötletek 29. pontja: Windowsos asztali alkalmazás, amely alapr
 
 ## Elkészült
 
-A kód kb. 1500 sor Python, két részre bontva: a számoló logikára és a felületre. A
+A kód kb. 1900 sor Python, két részre bontva: a számoló logikára és a felületre. A
 logika felület nélkül is tesztelhető.
 
 | Rész | Tartalom | Állapot |
