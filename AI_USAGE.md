@@ -115,9 +115,32 @@ ellenőriztem őket.
 
 ## Saját ellenőrzés és módosítás
 
-*Kitöltendő: mit próbáltam ki és ellenőriztem én magam, mit módosítottam, és
-melyik részeket értem már teljesen.*
+- [x] A program kipróbálása kézzel, mindegyik oldal
+- [x] Valódi mérés egy épületben
+- [x] A fontosabb modulok átnézése és megértése (`modell.py`, `meres.py`, `terkep.py`, `ertekeles.py`)
 
-- [ ] A program kipróbálása kézzel, mindegyik oldal
-- [ ] Valódi mérés egy épületben
-- [ ] A fontosabb modulok átnézése és megértése (`modell.py`, `meres.py`, `terkep.py`)
+**Mit próbáltam ki.** A programot végigpróbáltam mind a négy fülön, mindkét
+demóval: mérés kattintással, a két hőtérkép váltása, a küszöb csúszkája, a
+routerjavaslat, a próba-router a demó újramérésével, a csatornaelemzés, a riport és
+a mentések. Otthon a *Valódi* mérővel a saját wifimen is mértem; a mérés működött.
+Lefuttattam a teszteket is, mind hiba nélkül fut.
+
+**Mit vettem észre, és mi lett belőle.** Kipróbálás közben több dolgot nem értettem,
+vagy nem tetszett, ezeket jeleztem, és ezekből lettek a változtatások:
+
+- Az első változat túl bonyolult volt ahhoz, hogy el tudjam magyarázni, ezért kértem
+  az egyszerűsítést (közepes mértékben, hogy a technikai összetettség megmaradjon).
+- Az alaprajz nem hasonlított egy valódi tervrajzra, ezért kértem az ajtókat és az
+  ablakokat.
+- Amikor a router jelölőjét máshova tettem, a kék folt a régi helyen maradt. Kiderült,
+  hogy ez helyes (a mérések a valódi routertől származnak), de nem volt érthető, ezért
+  bekerült a dokumentációba, és ebből lett a próba-router funkció.
+- Az IDW-hőtérképen a gyerekszobában látott kis kört is megkérdeztem; a magyarázata a
+  dokumentációba került.
+- A tanári követelmények alapján kértem a gépi tanulásos kiértékelést és a
+  prezentációt.
+
+**Mit értek.** A `modell.py`-t sorról sorra elmagyaráztattam (ez a dokumentáció 8.
+fejezete). Értem a terjedési modellt és a betanítását (`modell.py`), a mérést a netsh
+paranccsal (`meres.py`), a hőtérképet és az IDW-t (`terkep.py`), és a gépi tanulásos
+kiértékelést, a keresztvalidációt (`ertekeles.py`).
