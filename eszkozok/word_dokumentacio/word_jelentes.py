@@ -414,6 +414,7 @@ def borito(doc):
     r.bold = True
     for sor in ("Készítette: Dancsák Adrián Attila (RKMQ3A)",
                 "Tárgy: Haladó Programozás",
+                "Oktató: Gurka Dezsőné Dr. Csizmás Edit",
                 "2026. december"):
         p = doc.add_paragraph()
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
