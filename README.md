@@ -97,7 +97,8 @@ wifiterkep/
   gui.py, gui_rajz.py   a grafikus felület (customtkinter + matplotlib)
 adatok/                 minta alaprajzok
 tesztek/                unittest tesztek és rögzített netsh kimenetek
-dokumentacio/           a teljes dokumentáció, állapotjelentés, használati útmutató (Word, PDF), prezentáció (PDF, PPTX)
+dokumentacio/           teljes dokumentáció (Word), használati útmutató (Word), prezentáció (PPTX)
+eszkozok/               a Word-dokumentáció előállítója (word_dokumentacio/word_jelentes.py)
 eredmenyek/             a fontosabb ábrák: alaprajz, hőtérképek, csatornák, próba-router, ML-eredmények
 DOKUMENTACIO.md         részletes leírás: módszerek, algoritmusok, eredmények
 HASZNALATI_UTMUTATO.md  kezelési útmutató, a képek magyarázata, bemutató-forgatókönyv
